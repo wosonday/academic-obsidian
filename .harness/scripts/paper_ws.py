@@ -11,6 +11,9 @@ import sys
 import lab_gates
 import paper_front
 import paper_paths
+from paper_zotero import ZoteroError
+import sources_keys
+from sources_common import MARKER, SourcesError
 
 REQUIRED = ("paper_id", "title", "lane", "stage", "next_action", "zotero_collection")
 STAGES = ("idea", "G1", "G2", "G3", "G4", "submitted", "revision")
@@ -149,6 +152,36 @@ def workspace_issues(ws: Path, meta: dict, strict: bool = False) -> list[str]:
     for key in getattr(meta, "duplicates", ()):
         issues.append(f"WS011 Khóa trùng trong frontmatter: {key}.")
     issues.extend(f"WS013 {problem}" for problem in getattr(meta, "problems", ()))
+    issues.extend(_sources_issues(ws, collection))
+    return issues
+
+
+def _sync_id_of(index: Path) -> str | None:
+    if not index.is_file():
+        return None
+    try:  # boundary: io
+        lines = index.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not lines or lines[0] != MARKER:
+        return None
+    return next((line.removeprefix("sync_id: ").strip() for line in lines if line.startswith("sync_id: ")), None)
+
+
+def _sources_issues(ws: Path, collection: object) -> list[str]:
+    """WS014–WS016 cho workspace đã quản lý nguồn bằng `paper_ws.py sources`."""
+    path = ws / "sources" / "citekeys.json"
+    if not path.exists():
+        return []
+    try:  # boundary: io
+        snapshot = sources_keys.load_snapshot(path)
+    except SourcesError as error:
+        return [f"WS014 sources/citekeys.json hỏng: {error}"]
+    issues = []
+    if snapshot is not None and _valid_collection(collection) and snapshot.collection_key != collection:
+        issues.append(f"WS015 citekeys.json gắn với {snapshot.collection_key}, khác zotero_collection {collection}.")
+    if snapshot is not None and _sync_id_of(ws / "literature" / "SOURCES.md") != snapshot.sync_id:
+        issues.append("WS016 sync_id của literature/SOURCES.md lệch citekeys.json; chạy lại paper_ws.py sources --apply.")
     return issues
 
 
@@ -258,19 +291,38 @@ def main(argv: list[str]) -> int:
     new.add_argument("--project-root")
     check = commands.add_parser("check", help="Kiểm tra workspace.")
     check.add_argument("slug")
+    sources = commands.add_parser("sources", help="Đồng bộ nguồn và ghi chú bài báo từ Zotero (mặc định chạy thử).")
+    sources.add_argument("slug")
+    sources.add_argument("--apply", action="store_true", help="Ghi thật thay vì chỉ in kế hoạch.")
+    sources.add_argument("--accept-rekey", nargs="+", default=[], metavar="ITEM", help="Chấp nhận đổi citekey của mục.")
+    sources.add_argument("--rebind", action="store_true", help="Đổi sang zotero_collection mới.")
+    sources.add_argument("--adopt-refs", action="store_true", help="Thay refs.bib xuất theo cách cũ.")
     args = parser.parse_args(argv)
     root = paper_paths.harness_root().parent
     try:  # boundary: ui
         if args.command == "new":
             print(new_workspace(root, args.slug, args.title, args.collection, args.project_root))
             return 0
+        if args.command == "sources":
+            return _sources(workspace_path(root, args.slug), args)
         issues = check_workspace(workspace_path(root, args.slug))
         for issue in issues:
             print(issue)
         return int(any(not issue.startswith("WS010 ") for issue in issues))
-    except (OSError, RuntimeError, ValueError, lab_gates.LabError) as error:
+    except (OSError, RuntimeError, ValueError, lab_gates.LabError, SourcesError, ZoteroError) as error:
         print(f"paper_ws: {error}", file=sys.stderr)
         return 1
+
+
+def _sources(ws: Path, args: argparse.Namespace) -> int:
+    import paper_sources
+    plan = paper_sources.sync(ws, apply=args.apply, accept_rekey=frozenset(args.accept_rekey),
+                              rebind=args.rebind, adopt_refs=args.adopt_refs)
+    for message in plan.messages:
+        print(message)
+    if not args.apply:
+        print("Chạy thử: chưa ghi gì. Thêm --apply để ghi.")
+    return 0
 
 
 if __name__ == "__main__":

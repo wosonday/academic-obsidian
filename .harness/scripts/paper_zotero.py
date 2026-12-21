@@ -16,6 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import paper_front
 import paper_paths
 
 KEY_RE = re.compile(r"[A-Z0-9]{8}", re.ASCII)
@@ -638,6 +639,23 @@ def _validate_bibtex(text: str, expected_count: int) -> None:
         raise ZoteroError("Đầu ra BibTeX bị cắt cụt (không kết thúc bằng `}`).")
 
 
+def _note_has_item(note: Path) -> bool:
+    try:  # boundary: io
+        text = note.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as error:
+        raise ZoteroError(f"Không đọc được ghi chú {note.name}; dừng xuất refs.bib: {error}") from error
+    return bool(paper_front.inspect_front(text)[0].get("zotero_key"))
+
+
+def _refuse_managed(dest: Path) -> None:
+    """Workspace đã do `paper_ws.py sources` quản lý thì không xuất refs.bib theo cách cũ."""
+    if (dest.parent / "citekeys.json").exists():
+        raise ZoteroError("Workspace đã quản lý nguồn (có citekeys.json); dùng paper_ws.py sources để cập nhật refs.bib.")
+    papers = dest.parent.parent / "literature" / "papers"
+    if papers.is_dir() and any(_note_has_item(note) for note in sorted(papers.glob("*.md"))):
+        raise ZoteroError("Workspace đã có ghi chú bài báo mang zotero_key; dùng paper_ws.py sources để cập nhật refs.bib.")
+
+
 def export_bib(
     collection: str,
     dest: Path,
@@ -645,6 +663,7 @@ def export_bib(
     fetch: Fetcher = default_fetch,
 ) -> int:
     """Xuất BibTeX của collection qua API cục bộ theo lô 50 khóa và ghi nguyên tử."""
+    _refuse_managed(Path(dest))
     items = list_items(collection, run=run)
     if not items:
         raise ZoteroError("collection rỗng; không ghi refs.bib")
@@ -668,6 +687,7 @@ def export_bib(
     combined = "\n\n".join(chunks)
     _validate_bibtex(combined, len(keys))
     output = combined + "\n"
+    _refuse_managed(Path(dest))
     paper_paths.write_atomic(Path(dest), output.encode("utf-8"))
     return len(keys)
 
@@ -688,8 +708,21 @@ def meta_hash(item: Item) -> str:
     return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
 
 
-def citecheck(claims: Path, collection: str, run: Runner = default_run) -> list[str]:
-    """Đối chiếu cột zotero_key trong claims.csv với collection; rỗng là sạch."""
+def _tree_keys(collection: str, fetch) -> set[str]:
+    import sources_api
+    from sources_common import SourcesError
+    try:  # boundary: io
+        return set(sources_api.walk_tree(collection, fetch).items)
+    except SourcesError as error:
+        raise ZoteroError(str(error)) from error
+
+
+def citecheck(claims: Path, collection: str, run: Runner = default_run, *, ws: Path | None = None,
+              fetch=None) -> list[str]:
+    """Đối chiếu cột zotero_key trong claims.csv với collection; rỗng là sạch.
+
+    Workspace có `sources/citekeys.json` dùng cả cây collection thay cho collection phẳng.
+    """
     _require_collection(collection)
     claims_path = Path(claims)
     row_errors: list[tuple[int, str]] = []
@@ -754,7 +787,10 @@ def citecheck(claims: Path, collection: str, run: Runner = default_run) -> list[
     if not keys_to_check:
         return [msg for _, msg in row_errors]
 
-    valid_keys = {item.key for item in list_items(collection, run=run)}
+    if ws is not None and (Path(ws) / "sources" / "citekeys.json").exists():
+        valid_keys = _tree_keys(collection, fetch)
+    else:
+        valid_keys = {item.key for item in list_items(collection, run=run)}
     all_errors = list(row_errors)
     for lineno, key in keys_to_check:
         if key not in valid_keys:

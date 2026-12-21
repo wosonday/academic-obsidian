@@ -9,7 +9,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unicodedata
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import urllib.error
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -932,6 +932,49 @@ class ZoteroTests(unittest.TestCase):
             claims, COLL, run=make_pages_run([make_raw_item("ITEM9999")]),
         )
         self.assertEqual(errors, [])
+
+    def test_export_bib_refuses_managed_workspace(self):
+        never = Mock(side_effect=AssertionError)
+        for name, rel, data in (("snapshot_ok", "sources/citekeys.json", b'{"schema": 1}'),
+                                ("snapshot_broken", "sources/citekeys.json", b"{"),
+                                ("note_only", "literature/papers/@x.md", b"---\nzotero_key: ITEM0001\n---\n")):
+            with self.subTest(setup=name):
+                ws = self.root / name
+                (ws / rel).parent.mkdir(parents=True)
+                (ws / "sources").mkdir(exist_ok=True)
+                (ws / rel).write_bytes(data)
+                with self.assertRaises(zotero.ZoteroError):
+                    zotero.export_bib(COLL, ws / "sources" / "refs.bib", run=never, fetch=never)
+                self.assertFalse((ws / "sources" / "refs.bib").exists())
+
+    def test_export_bib_rechecks_before_replace(self):
+        ws = self.root / "ws"
+        (ws / "sources").mkdir(parents=True)
+        key = make_key(0)
+
+        def fetch(url):
+            (ws / "sources" / "citekeys.json").write_bytes(b"{")
+            return make_bib_block(key)
+
+        with self.assertRaises(zotero.ZoteroError):
+            zotero.export_bib(COLL, ws / "sources" / "refs.bib", run=make_pages_run([make_raw_item(key)]), fetch=fetch)
+        self.assertFalse((ws / "sources" / "refs.bib").exists())
+
+    def test_citecheck_uses_tree_for_managed_workspace(self):
+        from sources_keys import Snapshot, dump_snapshot
+        from test_sources_api import ROOT_KEY, FakeZotero, raw
+        ws = self.root / "ws"
+        (ws / "sources").mkdir(parents=True)
+        (ws / "sources" / "citekeys.json").write_bytes(dump_snapshot(Snapshot(ROOT_KEY, "", {})))
+        claims = self.root / "claims.csv"
+        claims.write_text("claim,zotero_key\nc1,ITEM0001\n", encoding="utf-8")
+        tree = FakeZotero({"COLL0001": ("Con", ROOT_KEY)}, {"COLL0001": [raw("ITEM0001")]})
+        never = Mock(side_effect=AssertionError)
+        self.assertEqual(zotero.citecheck(claims, ROOT_KEY, run=never, ws=ws, fetch=tree), [])
+        flat = zotero.citecheck(claims, ROOT_KEY, run=make_pages_run([], collection=ROOT_KEY))
+        self.assertEqual(len(flat), 1)
+        self.assertEqual(zotero.citecheck(claims, ROOT_KEY, run=make_pages_run([], collection=ROOT_KEY),
+                                          ws=self.root / "khong-quan-ly"), flat)
 
     # --- _redact và default_run ---
 
