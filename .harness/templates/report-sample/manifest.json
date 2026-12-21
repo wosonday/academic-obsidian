@@ -1,0 +1,7 @@
+{
+  "script": "metrics.py",
+  "report_inputs": {
+    "data/metrics.csv": "fa4a45427529555d4512e4f540a2e2cde6b4166ca1018307a467e3e7d5960089",
+    "data/discharge.csv": "4810b1c3a78003dd72e774eae7afca35dc4c3693d7891bcc8bc0ade207f8fe78"
+  }
+}

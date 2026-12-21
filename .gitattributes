@@ -1,0 +1,3 @@
+# Giữ LF: lint và mã băm của BUILD-LOG phụ thuộc xuống dòng LF, bất kể core.autocrlf.
+* text=auto eol=lf
+*.zip binary

@@ -1,0 +1,244 @@
+# Nguồn Learning/.harness/scripts/learn_front.py · 2026-12-19
+"""Tiny front-matter reader/writer for academic workspaces (standard library only).
+
+Supported subset of YAML, enough for WORKSPACE.md:
+`key: value`, one level of nesting by indentation (flattened to `parent.child`),
+inline lists `[a, b]`, integers, and quoted strings. CRLF and a UTF-8 BOM are accepted.
+"""
+
+from collections import Counter
+from collections.abc import Iterator
+import re
+
+RAW_LINE_BREAK = re.compile(r"\r\n|\n|\r")
+BAD_LINE_BREAK = re.compile(r"[\x0b\x0c\x1c-\x1e\x85\u2028\u2029]")
+LINE_BREAK = re.compile(r"[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]")
+VALID_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
+KEY = re.compile(r"(?P<indent>[ \t]*)(?P<key>[A-Za-z_][A-Za-z0-9_-]*):[ \t]*(?P<value>.*?)[ \t]*")
+
+
+def _split_lines(text: str) -> list[str]:
+    """Tách dòng chỉ theo CRLF, LF hoặc CR (không tách theo \\x0b, \\u2028, ...)."""
+    if not text:
+        return []
+    lines = RAW_LINE_BREAK.split(text)
+    if text.endswith(("\r\n", "\n", "\r")):
+        lines.pop()
+    return lines
+
+
+def _value(raw: str) -> object:
+    if raw.startswith("[") and raw.endswith("]"):
+        inner = raw[1:-1].strip()
+        return [_unquote(item.strip()) for item in inner.split(",")] if inner else []
+    if len(raw) <= 18 and raw.isascii() and raw.isdecimal():
+        return int(raw)
+    return _unquote(raw)
+
+
+def _unquote(raw: str) -> str:
+    if len(raw) >= 2 and raw[0] == raw[-1]:
+        if raw[0] == '"':
+            return re.sub(r'\\(["\\])', r'\1', raw[1:-1])
+        if raw[0] == "'":
+            return raw[1:-1].replace("''", "'")
+    return raw
+
+
+def _opening_bad(first: str) -> bool:
+    if first == "---":
+        return False
+    if first.strip() == "---":
+        return True
+    return bool(BAD_LINE_BREAK.search(first) and re.match(r"^[ \t]*---", first))
+
+
+def _bounds(lines: list[str]) -> tuple[int | None, list[str]]:
+    """Vị trí dòng đóng `---` đúng cột 0 và lỗi ranh giới nếu frontmatter sai hoặc chưa đóng."""
+    if not lines:
+        return None, []
+    first = lines[0].lstrip("\ufeff")
+    if _opening_bad(first):
+        return None, [f"Dòng 1 không đúng cú pháp dấu mở ---: {lines[0]!r}"]
+    if first != "---":
+        return None, []
+    for index in range(1, len(lines)):
+        if lines[index] == "---":
+            return index, []
+    extra = [
+        f"Dòng {i + 1} không đúng cú pháp dấu đóng ---: {line!r}"
+        for i, line in enumerate(lines[1:], 1)
+        if line.strip() == "---" or (BAD_LINE_BREAK.search(line) and re.match(r"^[ \t]*---", line))
+    ]
+    return None, ["Frontmatter thiếu dòng đóng ---.", *extra]
+
+
+def _entries(lines: list[str], end: int) -> Iterator[tuple[int, str, str]]:
+    """Trả về vị trí, khóa đầy đủ và giá trị gốc cho cả đọc lẫn cập nhật."""
+    parent = ""
+    for index in range(1, end):
+        match = KEY.fullmatch(lines[index])
+        if not match:
+            continue
+        key, raw = match["key"], match["value"]
+        if match["indent"]:
+            if parent:
+                yield index, f"{parent}.{key}", raw
+        else:
+            parent = key if not raw else ""
+            yield index, key, raw
+
+
+def _indented_problem(line: str, block: str | None, top_keys: set[str]) -> tuple[bool, str | None]:
+    """Kiểm tra dòng thụt lề; trả về (hợp_lệ, trạng_thái_khối_mới)."""
+    if not block:
+        return False, None
+    stripped = line.lstrip(" ")
+    if stripped.startswith("{"):
+        return False, block
+    if stripped.startswith("- ") and block != "scalar":
+        rest = stripped[2:].lstrip(" ")
+        if rest.startswith("{"):
+            return False, block
+        rest_match = KEY.fullmatch(rest)
+        if rest_match and (rest_match["key"].lower() == "lane" or rest_match["key"].lower() in top_keys):
+            return False, block
+        if ":" in rest and not rest_match:
+            return False, block
+        return True, "seq"
+    match = KEY.fullmatch(line)
+    if match:
+        key = match["key"].lower()
+        if key == "lane" or key in top_keys:
+            return False, block
+        return True, block
+    if ":" in stripped:
+        return False, block
+    return True, block
+
+
+def _problems(lines: list[str], end: int) -> list[str]:
+    problems = []
+    top_keys = {
+        match["key"].lower()
+        for index in range(1, end)
+        if not BAD_LINE_BREAK.search(lines[index]) and "\t" not in lines[index]
+        and (match := KEY.fullmatch(lines[index])) and not match["indent"]
+    }
+    block: str | None = None
+    for index in range(1, end):
+        line = lines[index]
+        if BAD_LINE_BREAK.search(line) or "\t" in line or line.strip() == "---":
+            block = None
+            problems.append(f"Dòng {index + 1} không đúng cú pháp: {line}")
+            continue
+        stripped = line.lstrip(" ")
+        if not stripped or stripped.startswith("#"):
+            continue
+        if line.startswith(" "):
+            ok, block = _indented_problem(line, block, top_keys)
+            if not ok:
+                problems.append(f"Dòng {index + 1} không đúng cú pháp: {line}")
+            continue
+        if line.startswith("- ") and block in ("block", "seq"):
+            ok, block = _indented_problem(" " + line, block, top_keys)
+            if not ok:
+                problems.append(f"Dòng {index + 1} không đúng cú pháp: {line}")
+            continue
+        match = KEY.fullmatch(line)
+        if match and not match["indent"]:
+            block = "scalar" if match["value"] in ("|", ">") else ("block" if match["value"] == "" else None)
+            continue
+        block = None
+        problems.append(f"Dòng {index + 1} không đúng cú pháp: {line}")
+    return problems
+
+
+def front_problems(text: str) -> list[str]:
+    """Báo từng dòng mơ hồ hoặc lỗi ranh giới trong phần đầu frontmatter."""
+    lines = _split_lines(text)
+    end, bound_problems = _bounds(lines)
+    if end is None:
+        return bound_problems
+    return _problems(lines, end)
+
+
+def inspect_front(text: str) -> tuple[dict[str, object], int, list[str], list[str]]:
+    """Đọc trường, vị trí thân bài, khóa trùng và lỗi cú pháp từ cùng văn bản."""
+    lines = _split_lines(text)
+    end, bound_problems = _bounds(lines)
+    if end is None:
+        return {}, 0, [], bound_problems
+    fields = {}
+    counts = Counter()
+    for _, key, raw in _entries(lines, end):
+        fields[key] = _value(raw)
+        counts[key] += 1
+    for key in [k for k in fields if fields[k] == "" and any(o.startswith(k + ".") for o in fields)]:
+        del fields[key]
+    duplicates = [key for key, count in counts.items() if count > 1]
+    return fields, end + 1, duplicates, _problems(lines, end)
+
+
+def duplicate_keys(text: str) -> list[str]:
+    """Liệt kê mỗi khóa trùng một lần theo thứ tự xuất hiện trong frontmatter."""
+    return inspect_front(text)[2]
+
+
+def parse_front(text: str) -> tuple[dict[str, object], int]:
+    """Bọc định danh trong dấu nháy để giữ số 0 ở đầu."""
+    fields, body, _, _ = inspect_front(text)
+    return fields, body
+
+
+def _replace_front(lines: list[str], end: int, updates: dict[str, str]) -> list[str]:
+    pending = dict(updates)
+    dropping = False
+    new_front: list[str] = []
+    for index in range(1, end):
+        line = lines[index]
+        if dropping:
+            if line.startswith((" ", "- ")):
+                continue
+            if not line.strip():
+                look = index + 1
+                while look < end and not lines[look].strip():
+                    look += 1
+                if look < end and lines[look].startswith((" ", "- ")):
+                    continue
+            dropping = False
+        match = KEY.fullmatch(line)
+        if match and not match["indent"] and match["key"] in pending:
+            key = match["key"]
+            new_front.append(f"{key}: {pending.pop(key)}")
+            dropping = match["value"] in ("", "|", ">")
+        else:
+            new_front.append(line)
+    new_front.extend(f"{key}: {value}" for key, value in pending.items())
+    return new_front
+
+
+def set_front(text: str, updates: dict[str, str]) -> str:
+    """Cập nhật các khóa cấp đầu, giữ kiểu xuống dòng và bỏ BOM."""
+    for key, value in updates.items():
+        if not isinstance(key, str) or not VALID_KEY.fullmatch(key):
+            raise ValueError(f"Tên khóa không hợp lệ: {key!r}")
+        if not isinstance(value, str) or LINE_BREAK.search(value):
+            raise ValueError(f"Giá trị của {key} không được chứa ký tự xuống dòng.")
+    text = text.removeprefix("\ufeff")
+    newline = "\r\n" if "\r\n" in text else "\n"
+    lines = _split_lines(text)
+    end, bound_problems = _bounds(lines)
+    if end is None:
+        raise ValueError(bound_problems[0] if bound_problems else "no front matter")
+    seen = set()
+    for _, key, _ in _entries(lines, end):
+        if key in seen:
+            raise ValueError(f"Khóa trùng trong frontmatter: {key}")
+        seen.add(key)
+    problems = _problems(lines, end)
+    if problems:
+        raise ValueError(f"Frontmatter không hợp lệ: {problems[0]}")
+    lines[1:end] = _replace_front(lines, end, updates)
+    tail = newline if text.endswith(("\n", "\r")) else ""
+    return newline.join(lines) + tail

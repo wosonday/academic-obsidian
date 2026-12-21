@@ -1,0 +1,11 @@
+{
+  "checks": [
+    {"name": "missing", "status": "todo", "note": ""},
+    {"name": "sentinels", "status": "todo", "note": ""},
+    {"name": "units", "status": "todo", "note": ""},
+    {"name": "calendar", "status": "todo", "note": ""},
+    {"name": "ranges", "status": "todo", "note": ""},
+    {"name": "duplicates", "status": "todo", "note": ""},
+    {"name": "leakage", "status": "todo", "note": ""}
+  ]
+}

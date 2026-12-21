@@ -1,0 +1,26 @@
+# Bản thảo, dữ liệu và ghi chú lab của TỪNG BÀI không bao giờ đưa lên kho này (kho GitHub công khai).
+# /workspace/* chặn mọi thứ ngay dưới workspace/ (cả tệp và symlink); /workspace/*/ giữ cho lint cũ.
+# Mỗi workspace cũng tự có .gitignore riêng chứa "*".
+/workspace/*
+/workspace/*/
+# HOME thật có đường dẫn máy và tiêu đề bài chưa công bố; chỉ đưa HOME-sample.md (dữ liệu giả) lên kho.
+/HOME.md
+/HOME-GHI-CHU.md
+# Bản sao xung đột do Google Drive tạo cho các tệp/thư mục riêng ở trên.
+/HOME (*
+/HOME.md (*
+/HOME-GHI-CHU (*
+/HOME-GHI-CHU.md (*
+/workspace (*
+# .obsidian: chỉ đưa cấu hình chung (danh sách cho phép). ~/.gitignore_global của PI ignore .obsidian/
+# cho mọi kho, nên dòng !/.obsidian/ bật lại thư mục rồi /.obsidian/* chặn mọi thứ trừ 4 tệp dưới.
+!/.obsidian/
+/.obsidian/*
+!/.obsidian/app.json
+!/.obsidian/appearance.json
+!/.obsidian/core-plugins.json
+!/.obsidian/community-plugins.json
+# Rác sinh ra khi chạy test.
+__pycache__/
+*.py[cod]
+*.zip

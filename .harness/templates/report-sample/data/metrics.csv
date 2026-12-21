@@ -1,0 +1,3 @@
+period,months,nse,pbias,peak_observed,peak_simulated
+calibration,24,0.9711,0.15,193.0,207.6
+validation,12,0.8326,16.29,161.7,120.1
