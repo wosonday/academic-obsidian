@@ -10,6 +10,7 @@ from test_sources_api import ROOT_KEY, FakeZotero, raw
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import paper_front
+import paper_paths
 import paper_sources
 import paper_ws
 from paper_paths import write_atomic
@@ -226,6 +227,100 @@ class SourcesTests(unittest.TestCase):
         (self.ws / "literature").symlink_to(target, target_is_directory=True)
         with self.assertRaises(SourcesError):
             self.run_sync()
+
+    def test_fix_leftover_rename_tmp_stops(self):
+        self.run_sync(apply=True)
+        (self.papers / ".@moriasi2007.md.rename.tmp").write_text("PI", encoding="utf-8")
+        with self.assertRaisesRegex(SourcesError, "rename.tmp"):
+            self.run_sync()
+
+    def test_fix_refs_appearing_after_plan_kept(self):
+        plan = build_plan(self.ws, today=TODAY, fetch=self.fetch)
+        write_atomic(self.ws / "sources" / "refs.bib", b"@misc{pi,\n}\n")
+        with self.assertRaisesRegex(SourcesError, "refs.bib"):
+            apply_plan(self.ws, plan)
+        self.assertEqual((self.ws / "sources" / "refs.bib").read_bytes(), b"@misc{pi,\n}\n")
+
+    def test_fix_pi_save_inside_write_window(self):
+        self.run_sync(apply=True)
+        self.fetch.items[ROOT_KEY] = [item("ITEM0001", "moriasi2007", DOI="10.1000/a", title="Mới")]
+        plan = build_plan(self.ws, today=TODAY, fetch=self.fetch)
+        note = self.note("moriasi2007")
+        real_mkstemp = paper_paths.tempfile.mkstemp
+
+        def pi_saves(*args, **kwargs):
+            if kwargs.get("prefix", "").startswith(".@moriasi2007.md."):
+                note.write_bytes(note.read_bytes() + b"PI\n")
+            return real_mkstemp(*args, **kwargs)
+
+        with patch("paper_paths.tempfile.mkstemp", side_effect=pi_saves), self.assertRaises(SourcesError):
+            apply_plan(self.ws, plan)
+        self.assertTrue(note.read_bytes().endswith(b"PI\n"))
+
+    def test_fix_note_symlink_refused(self):
+        if not can_symlink(directory=False):
+            self.skipTest("Không tạo được liên kết.")
+        self.run_sync(apply=True)
+        outside = self.root / "ngoai.md"
+        outside.write_bytes(self.note("arnold1998").read_bytes())
+        self.note("arnold1998").unlink()
+        self.note("arnold1998").symlink_to(outside)
+        with self.assertRaisesRegex(SourcesError, "@arnold1998.md"):
+            self.run_sync()
+
+    def left_rekey_setup(self):
+        self.run_sync(apply=True)
+        self.draft("[@arnold1998]\n")
+        self.fetch.items["COLL0001"] = []
+        self.fetch.library["ITEM0002"] = item("ITEM0002", "arnoldNew1998")
+        with self.assertRaisesRegex(SourcesError, "arnoldNew1998"):
+            self.run_sync()
+
+    def test_fix_left_tree_rekey_is_stable(self):
+        self.left_rekey_setup()
+        self.run_sync(apply=True, accept_rekey=frozenset({"ITEM0002"}))
+        first = tree_bytes(self.ws)
+        self.run_sync(apply=True)
+        self.assertEqual(tree_bytes(self.ws), first)
+        self.assertIn("arnold1998", first["literature/SOURCES.md"].decode())
+
+    def test_fix_left_tree_rekey_recovers_note_citekey(self):
+        self.left_rekey_setup()
+        with patch("paper_sources._apply_note", side_effect=OSError("ngắt")), self.assertRaises(OSError):
+            self.run_sync(apply=True, accept_rekey=frozenset({"ITEM0002"}))
+        self.run_sync(apply=True)
+        fields = paper_front.parse_front(self.note("arnoldNew1998").read_text(encoding="utf-8"))[0]
+        self.assertEqual(fields["citekey"], "arnoldNew1998")
+
+    def test_fix_sync_id_covers_index(self):
+        first = build_plan(self.ws, today=TODAY, fetch=self.fetch).sync_id
+        self.draft("@unknown2000\n")
+        self.assertNotEqual(build_plan(self.ws, today=TODAY, fetch=self.fetch).sync_id, first)
+
+    def test_fix_rebind_warns_sources_map(self):
+        self.run_sync(apply=True)
+        write_atomic(self.ws / "sources" / "sources-map.json", b"{}")
+        self.fetch.colls["EFGH5678"] = ("khác", None)
+        self.fetch.items["EFGH5678"] = [item("ITEM0003", "chen2023")]
+        paper_ws.update_meta(self.ws, {"zotero_collection": "EFGH5678"})
+        plan = self.run_sync(rebind=True)
+        self.assertTrue(any("sources-map.json" in m for m in plan.messages))
+
+    def test_fix_duplicate_zotero_key_anywhere_stops(self):
+        self.papers.mkdir(parents=True)
+        for name in ("@x.md", "@y.md"):
+            (self.papers / name).write_text("---\nzotero_key: ZZZZ0001\n---\n", encoding="utf-8")
+        with self.assertRaisesRegex(SourcesError, "ZZZZ0001"):
+            self.run_sync()
+
+    def test_fix_crlf_bibtex_second_run_writes_nothing(self):
+        crlf = item("ITEM0001", "moriasi2007")
+        crlf["bibtex"] = "@article{zITEM0001,\r\n  title = {T}\r\n}\r\n"
+        self.fetch.items = {ROOT_KEY: [crlf]}
+        self.run_sync(apply=True)
+        with patch("paper_paths.write_atomic") as writes:
+            self.run_sync(apply=True)
+        self.assertEqual(writes.call_count, 0)
 
     def test_move_no_overwrite(self):
         self.papers.mkdir(parents=True)

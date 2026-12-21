@@ -87,6 +87,12 @@ def _targets(ws: Path, meta: dict) -> list[Path]:
             targets += _markdown_under(path, ws)
         elif path.suffix.lower() == ".md" and path.is_file():
             targets.append(path)
+    roots = _allowed_roots(ws, meta)
+    skipped = [Path(os.path.realpath(ws / name)) for name in _SKIP_DIRS]
+    for path in targets:
+        resolved = _inside_any(path, roots)
+        if any(resolved.is_relative_to(skip) for skip in skipped):
+            raise SourcesError(f"Bản thảo không được nằm trong literature/ hay sources/: {path}")
     unique: dict[Path, Path] = {}
     for path in targets:
         unique.setdefault(path.resolve(), path)

@@ -170,5 +170,12 @@ count: 007
         self.assertEqual(parse_front(text)[0], {"c": ["new"], "d": 1, "e": []})
 
 
+    def test_fix_quoted_lane_key_in_list_is_problem(self):
+        for line in ('  - "lane": "unpublished"', "  - 'lane': 'public'"):
+            with self.subTest(line=line):
+                problems = paper_front.inspect_front(f"---\ntags:\n{line}\n---\n")[3]
+                self.assertTrue(problems)
+        self.assertEqual(paper_front.inspect_front('---\ntags:\n  - "a: b"\n  - \'it\'\'s\'\n---\n')[3], [])
+
 if __name__ == "__main__":
     unittest.main()

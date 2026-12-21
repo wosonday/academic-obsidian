@@ -157,6 +157,25 @@ class ApiTests(unittest.TestCase):
         with self.assertRaisesRegex(SourcesError, "Better BibTeX"):
             walk_tree(ROOT_KEY, FakeZotero(items={ROOT_KEY: [raw("ITEM0001", citekey=False)]}))
 
+    def test_fix_identity_from_data_key_and_mismatch(self):
+        row = raw("ITEM0001")
+        del row["key"]
+        self.assertEqual(list(walk_tree(ROOT_KEY, FakeZotero(items={ROOT_KEY: [row]})).items), ["ITEM0001"])
+        bad = raw("ITEM0001")
+        bad["data"]["key"] = "ITEM0002"
+        with self.assertRaises(SourcesError):
+            walk_tree(ROOT_KEY, FakeZotero(items={ROOT_KEY: [bad]}))
+
+    def test_fix_allowlist_body_and_query(self):
+        rpc = "http://127.0.0.1:23119/better-bibtex/json-rpc"
+        for method, url, body in (
+                ("POST", rpc, b'{"jsonrpc": "2.0", "method": "item.setcitekey", "params": [], "id": 1}'),
+                ("POST", rpc, b"not json"),
+                ("GET", f"{BASE}/collections/{ROOT_KEY}/items/top?foo=1", None),
+                ("GET", f"{BASE}/items?itemKey=ITEM0001&itemKey=ITEM0002", None)):
+            with self.subTest(url=url, body=body), self.assertRaises(SourcesError):
+                default_json_fetch(method, url, body)
+
     def test_read_items(self):
         fake = FakeZotero(library={"ITEM0001": raw("ITEM0001"), "ITEM0002": raw("ITEM0002", deleted=True)})
         found = read_items(["ITEM0001", "ITEM0002", "ITEM0009"], fake)

@@ -19,12 +19,13 @@ MAX_PAGES = 500
 SKIP_TYPES = ("note", "attachment")
 JOURNAL_FIELDS = ("publicationTitle", "proceedingsTitle", "bookTitle", "websiteTitle")
 _COLL = r"/api/users/0/collections/[A-Z0-9]{8}"
+RPC_METHOD = "item.citationkey"
 _ALLOWED = (
-    ("GET", re.compile(_COLL), False),
-    ("GET", re.compile(_COLL + "/collections"), False),
-    ("GET", re.compile(_COLL + "/items/top"), False),
-    ("GET", re.compile(r"/api/users/0/items"), True),
-    ("POST", re.compile(r"/better-bibtex/json-rpc"), False),
+    ("GET", re.compile(_COLL), frozenset()),
+    ("GET", re.compile(_COLL + "/collections"), frozenset({"limit", "start"})),
+    ("GET", re.compile(_COLL + "/items/top"), frozenset({"include", "limit", "start"})),
+    ("GET", re.compile(r"/api/users/0/items"), frozenset({"itemKey", "include", "limit"})),
+    ("POST", re.compile(r"/better-bibtex/json-rpc"), frozenset()),
 )
 
 JsonFetcher = Callable[[str, str, bytes | None], tuple[object, str | None]]
@@ -41,24 +42,41 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         raise SourcesError(f"API cục bộ chuyển hướng tới {newurl}, bị từ chối.")
 
 
-def _check_url(method: str, url: str) -> None:
+def _check_body(body: bytes | None) -> None:
+    """JSON-RPC chỉ được gọi phương thức đọc `item.citationkey`."""
+    try:  # boundary: io
+        request = json.loads(body.decode("utf-8")) if body is not None else None
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise SourcesError("Thân yêu cầu JSON-RPC không phải JSON.") from error
+    if not isinstance(request, dict) or request.get("method") != RPC_METHOD:
+        raise SourcesError(f"Chỉ được gọi JSON-RPC {RPC_METHOD}.")
+
+
+def _check_url(method: str, url: str, body: bytes | None = None) -> None:
     if not isinstance(url, str) or CONTROL_RE.search(url) or any(ch.isspace() for ch in url):
         raise SourcesError("URL API cục bộ không được phép.")
     parts = urllib.parse.urlsplit(url)
     if parts.scheme != "http" or parts.netloc != HOST or parts.fragment:
         raise SourcesError("URL API cục bộ không được phép.")
-    for allowed_method, pattern, needs_keys in _ALLOWED:
+    for allowed_method, pattern, params in _ALLOWED:
         if allowed_method == method and pattern.fullmatch(parts.path):
-            keys = urllib.parse.parse_qs(parts.query).get("itemKey", [""])[0].split(",")
-            if needs_keys and not (len(keys) <= ITEM_BATCH and all(KEY_RE.fullmatch(k) for k in keys)):
-                raise SourcesError("Đọc lại mục cần itemKey hợp lệ, tối đa 50 khóa.")
+            pairs = urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
+            names = [name for name, _ in pairs]
+            if len(names) != len(set(names)) or not set(names) <= params:
+                raise SourcesError(f"Tham số truy vấn không được phép: {parts.query}")
+            if "itemKey" in params:
+                keys = dict(pairs).get("itemKey", "").split(",")
+                if not (len(keys) <= ITEM_BATCH and all(KEY_RE.fullmatch(k) for k in keys)):
+                    raise SourcesError("Đọc lại mục cần itemKey hợp lệ, tối đa 50 khóa.")
+            if method == "POST":
+                _check_body(body)
             return
     raise SourcesError(f"URL API cục bộ không được phép: {method} {parts.path}")
 
 
 def default_json_fetch(method: str, url: str, body: bytes | None = None) -> tuple[object, str | None]:
     """Gọi API cục bộ trong danh sách cho phép, trả JSON và header Total-Results."""
-    _check_url(method, url)
+    _check_url(method, url, body)
     headers = {"Zotero-Allowed-Request": "1"}
     if body is not None:
         headers["Content-Type"] = "application/json"
@@ -146,11 +164,21 @@ def _kind(raw: dict) -> str:
     return "deleted" if any(_truthy(layer.get(f)) for layer in layers for f in _DELETED_KEYS) else ""
 
 
+def _key_of(raw: dict) -> str:
+    """Khóa mục từ `key` hoặc `data.key`; hai giá trị khác nhau hay sai dạng gây SourcesError."""
+    data = raw.get("data") if isinstance(raw.get("data"), dict) else {}
+    outer, inner = raw.get("key"), data.get("key")
+    if outer is not None and inner is not None and outer != inner:
+        raise SourcesError(f"Mục Zotero có hai khóa khác nhau: {outer!r} và {inner!r}")
+    key = outer if outer is not None else inner
+    if not isinstance(key, str) or not KEY_RE.fullmatch(key):
+        raise SourcesError(f"Mục Zotero có khóa sai: {key!r}")
+    return key
+
+
 def _item(raw: dict, chapter: str | None) -> SourceItem:
     data = raw.get("data") if isinstance(raw.get("data"), dict) else {}
-    key = str(raw.get("key") or data.get("key") or "")
-    if not KEY_RE.fullmatch(key):
-        raise SourcesError(f"Mục Zotero có khóa sai: {key!r}")
+    key = _key_of(raw)
     if not isinstance(raw.get("bibtex"), str) or not raw["bibtex"].strip():
         raise SourcesError(f"Mục {key} không có khối BibTeX.")
     manual, every = _tags(data.get("tags"))
@@ -202,7 +230,7 @@ def _merge(rows: list[tuple[str, dict]]) -> Tree:
     skipped: dict[str, int] = {}
     grouped: dict[str, list[tuple[str, dict]]] = {}
     for chapter, row in rows:
-        grouped.setdefault(str(row.get("key")), []).append((chapter, row))
+        grouped.setdefault(_key_of(row), []).append((chapter, row))
     items: dict[str, SourceItem] = {}
     for key, entries in grouped.items():
         kinds = {_kind(row) for _, row in entries}
@@ -258,7 +286,7 @@ def read_items(keys: list[str], fetch: JsonFetcher | None = None) -> dict[str, S
         data, _ = fetch("GET", f"{API}/items?itemKey={','.join(batch)}&include=data,bibtex&limit={ITEM_BATCH}", None)
         if not isinstance(data, list):
             raise SourcesError("API cục bộ trả danh sách mục sai kiểu.")
-        live = {str(row.get("key")): _item(row, None) for row in data if isinstance(row, dict) and not _kind(row)}
+        live = {_key_of(row): _item(row, None) for row in data if isinstance(row, dict) and not _kind(row)}
         found.update({key: item for key, item in live.items() if key in found})
     live_items = {key: item for key, item in found.items() if item is not None}
     found.update(_with_citekeys(fetch, live_items) if live_items else {})

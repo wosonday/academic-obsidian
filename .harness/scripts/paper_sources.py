@@ -4,7 +4,7 @@ Ghi `sources/citekeys.json`, `literature/papers/@<citekey>.md`, `literature/pape
 `sources/refs.bib` và `literature/SOURCES.md` theo đúng thứ tự đó. Ghi chú nhận diện theo `zotero_key`.
 """
 
-from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
 import hashlib
@@ -23,6 +23,7 @@ from sources_common import MARKER, SourceItem, SourcesError
 from sources_keys import Snapshot, dump_snapshot, load_snapshot, plan_keys
 from sources_notes import NoteFields, index_notes, machine_fields, render_note, update_note
 
+SYNC_SLOT = "{{sync_id}}"
 PAPERS_BASE = """filters:
   and:
     - file.inFolder(this.file.folder + "/papers")
@@ -69,6 +70,7 @@ class Plan:
     sources_md: bytes
     create_base: bool
     messages: list[str]
+    before: dict[str, bytes | None]
 
 
 @dataclass(frozen=True)
@@ -99,6 +101,9 @@ def _check_safe(p: _Paths) -> None:
             raise SourcesError(f"{folder.name} là liên kết hoặc junction; không ghi qua liên kết.")
         if not Path(os.path.realpath(folder)).is_relative_to(root):
             raise SourcesError(f"{folder} nằm ngoài workspace.")
+    for target in (p.snapshot, p.refs, p.index, p.base):
+        if paper_paths.is_link_like(target):
+            raise SourcesError(f"{target.name} là liên kết hoặc junction; không ghi qua liên kết.")
     repo = lab_gates.git_repo_of(p.ws)
     if repo is not None:
         for folder in (p.sources, p.literature):
@@ -166,14 +171,14 @@ def _pending_error(pending: list[tuple[str, str, str]], where: dict[str, list[st
     return SourcesError("\n".join(lines))
 
 
-def _note_fields(key: str, tree: dict[str, SourceItem], left: dict[str, SourceItem]) -> NoteFields:
+def _note_fields(key: str, citekey: str, tree: dict[str, SourceItem], left: dict[str, SourceItem]) -> NoteFields:
     if key in tree:
         return machine_fields(tree[key], True)
     if key in left:
         fields = machine_fields(left[key], False)
         del fields["chapters"]
         return fields
-    return {"in_collection": False}
+    return {"citekey": json.dumps(citekey, ensure_ascii=False), "in_collection": False}
 
 
 def _plan_note(p: _Paths, key: str, citekey: str, files: list[Path], fields: NoteFields,
@@ -203,8 +208,8 @@ def _doi_key(doi: str) -> str | None:
 
 
 def _warnings(items: dict[str, SourceItem], left: dict[str, SourceItem], where: dict[str, list[str]],
-              unknown: list[str], skipped: dict[str, int]) -> list[str]:
-    out = []
+              unknown: list[str], skipped: dict[str, int], extra: list[str]) -> list[str]:
+    out = list(extra)
     for item in sorted(items.values(), key=lambda i: i.citekey):
         if "retracted" in item.all_tags:
             strong = "⚠ ĐANG ĐƯỢC TRÍCH: " if item.citekey in where else ""
@@ -249,8 +254,9 @@ def _render_sources(slug: str, sync_id: str, scope: str, items: dict[str, Source
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
-def _sync_id(snapshot: Snapshot, notes: dict[str, NoteFields], bib: bytes) -> str:
+def _sync_id(snapshot: Snapshot, notes: dict[str, NoteFields], bib: bytes, index: bytes) -> str:
     payload = {
+        "index": hashlib.sha256(index).hexdigest(),
         "collection": snapshot.collection_key,
         "items": {k: [e.citekey, e.first_seen] for k, e in sorted(snapshot.items.items())},
         "notes": {k: json.dumps(v, ensure_ascii=False, sort_keys=True) for k, v in sorted(notes.items())},
@@ -285,10 +291,18 @@ def build_plan(ws: Path, *, today: str, fetch: sources_api.JsonFetcher | None = 
     if not collection:
         raise SourcesError("Chưa khai báo zotero_collection hợp lệ trong WORKSPACE.md.")
     _check_safe(p)
+    leftovers = sorted(path.name for path in p.papers.glob(".*.rename.tmp")) if p.papers.is_dir() else []
+    if leftovers:
+        raise SourcesError("Có tệp đổi tên dở từ lần chạy bị ngắt: " + ", ".join(leftovers)
+                           + ". Đổi tệp về tên `@<citekey>.md` ban đầu rồi chạy lại.")
     old = load_snapshot(p.snapshot)
     index = index_notes(p.papers)
     if index.errors:
         raise SourcesError("Ghi chú hỏng:\n" + "\n".join(index.errors))
+    twins = sorted(k for k, files in index.by_item.items() if len(files) > 1)
+    if twins:
+        raise SourcesError("Nhiều ghi chú cùng zotero_key: " + "; ".join(
+            f"{k} ({', '.join(f.name for f in index.by_item[k])})" for k in twins))
     _guard_inputs(p, collection, old, bool(index.by_item), rebind, adopt_refs)
     tree = sources_api.walk_tree(collection, fetch)
     cites = scan_files(ws, meta)
@@ -300,21 +314,29 @@ def build_plan(ws: Path, *, today: str, fetch: sources_api.JsonFetcher | None = 
         raise SourcesError("Citekey không dùng được:\n" + "\n".join(keys.errors))
     if keys.pending:
         raise _pending_error(keys.pending, where)
-    fields = {k: _note_fields(k, tree.items, left) for k in keys.items}
+    left = {k: item for k, item in left.items() if keys.items[k].citekey in where}
+    fields = {k: _note_fields(k, keys.items[k].citekey, tree.items, left) for k in keys.items}
     taken = {path.name.casefold() for path in p.papers.glob("*.md")} if p.papers.is_dir() else set()
     notes = [w for k in sorted(keys.items) if (w := _plan_note(p, k, keys.items[k].citekey,
                                                               index.by_item.get(k, []), fields[k], taken))]
     live = {k: replace(i, citekey=keys.items[k].citekey) for k, i in {**tree.items, **left}.items()}
+    live = {k: i for k, i in live.items() if k in tree.items or k in left}
     bib = render_bib([(i.citekey, rekey_entry(i.bibtex, i.citekey, k)) for k, i in live.items()])
     snapshot = Snapshot(collection, "", keys.items)
-    sync_id = _sync_id(snapshot, fields, bib)
     known = {e.citekey for e in keys.items.values()}
-    left_live = {k: live[k] for k in left}
-    warnings = _warnings(live, left_live, where, sorted(set(where) - known), tree.skipped)
+    extra = []
+    if old is not None and old.collection_key != collection and (p.sources / "sources-map.json").exists():
+        extra.append("sources/sources-map.json có thể còn trỏ tới collection cũ; kiểm lại trước khi dùng Notebook.")
+    warnings = _warnings({k: live[k] for k in tree.items} | {k: live[k] for k in left}, {k: live[k] for k in left},
+                         where, sorted(set(where) - known), tree.skipped, extra)
     scope = "`draft/**/*.md`" + (", `manuscript_path`" if meta.get("manuscript_path") else "")
-    sources_md = _render_sources(ws.name, sync_id, scope, {k: live[k] for k in tree.items}, where, warnings)
+    draft_md = _render_sources(ws.name, SYNC_SLOT, scope, {k: live[k] for k in tree.items}, where, warnings)
+    sync_id = _sync_id(snapshot, fields, bib, draft_md)
+    sources_md = draft_md.replace(SYNC_SLOT.encode(), sync_id.encode())
+    before = {name: (_read(path) if path.exists() else None)
+              for name, path in (("snapshot", p.snapshot), ("refs", p.refs), ("index", p.index))}
     return Plan(sync_id, dump_snapshot(replace(snapshot, sync_id=sync_id)), notes, bib, sources_md,
-                not p.base.exists(), _messages(p, notes, bib, sources_md, warnings))
+                not p.base.exists(), _messages(p, notes, bib, sources_md, warnings), before)
 
 
 def move_no_overwrite(src: Path, dst: Path) -> None:
@@ -340,21 +362,28 @@ def move_no_overwrite(src: Path, dst: Path) -> None:
     os.unlink(src)
 
 
-def _write_if_changed(path: Path, raw: bytes) -> None:
-    if not path.exists() or _read(path) != raw:
-        paper_paths.write_atomic(path, raw)
+def _expect(before: bytes | None) -> Callable[[Path], None]:
+    """Kiểm Drive và kiểm tệp đích vẫn đúng như lúc lập kế hoạch, gọi lại ngay trước khi thay."""
+    def check(target: Path) -> None:
+        paper_paths.check_drive(target)
+        now = _read(target) if target.exists() else None
+        if now != before:
+            raise SourcesError(f"{target.name} vừa thay đổi trong lúc đồng bộ; dừng, hãy chạy lại.")
+    return check
+
+
+def _write_if_changed(path: Path, raw: bytes, before: bytes | None) -> None:
+    if before != raw:
+        paper_paths.write_atomic(path, raw, check=_expect(before))
 
 
 def _apply_note(w: NoteWrite) -> None:
     if w.src is None:
-        if w.dst.exists():
-            raise SourcesError(f"{w.dst.name} vừa xuất hiện; không ghi đè.")
-        paper_paths.write_atomic(w.dst, w.after)
+        paper_paths.write_atomic(w.dst, w.after, check=_expect(None))
         return
-    if _read(w.src) != w.before:
-        raise SourcesError(f"{w.src.name} vừa bị sửa trong lúc đồng bộ; dừng, hãy chạy lại.")
+    _expect(w.before)(w.src)
     if w.after != w.before:
-        paper_paths.write_atomic(w.src, w.after)
+        paper_paths.write_atomic(w.src, w.after, check=_expect(w.before))
     if w.dst != w.src:
         move_no_overwrite(w.src, w.dst)
 
@@ -372,15 +401,13 @@ def apply_plan(ws: Path, plan: Plan) -> None:
     p = _paths(ws)
     _check_safe(p)
     p.papers.mkdir(parents=True, exist_ok=True)
-    _write_if_changed(p.snapshot, plan.snapshot)
+    _write_if_changed(p.snapshot, plan.snapshot, plan.before["snapshot"])
     for w in plan.notes:
         _apply_note(w)
     if plan.create_base:
         _create_base(p.base)
-    _write_if_changed(p.refs, plan.bib)
-    if p.index.exists() and _read(p.index).decode("utf-8", "replace").split("\n", 1)[0] != MARKER:
-        raise SourcesError("literature/SOURCES.md không do paper_ws.py sources sinh; không ghi đè.")
-    _write_if_changed(p.index, plan.sources_md)
+    _write_if_changed(p.refs, plan.bib, plan.before["refs"])
+    _write_if_changed(p.index, plan.sources_md, plan.before["index"])
 
 
 def sync(ws: Path, *, apply: bool = False, today: str | None = None, fetch: sources_api.JsonFetcher | None = None,

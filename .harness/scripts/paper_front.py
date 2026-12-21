@@ -70,8 +70,14 @@ def _value(raw: str) -> object:
     return _unquote(raw)
 
 
+_JSON_STRING = re.compile(r'"(?:[^"\\\x00-\x1f]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"')
+
+
 def _quoted_scalar(raw: str) -> bool:
-    return len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in "\"'"
+    """Một chuỗi trọn vẹn trong nháy kép kiểu JSON hoặc nháy đơn kiểu YAML (`''` là nháy thoát)."""
+    if len(raw) >= 2 and raw[0] == raw[-1] == "'":
+        return "'" not in raw[1:-1].replace("''", "")
+    return _JSON_STRING.fullmatch(raw) is not None
 
 
 def _sequences(lines: list[str], end: int) -> dict[str, list[str]]:

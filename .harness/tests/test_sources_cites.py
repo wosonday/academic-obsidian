@@ -2,7 +2,7 @@
 import sys
 import unittest
 
-from lab_fixture import ROOT, temporary_project
+from lab_fixture import ROOT, can_symlink, temporary_project
 
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -47,6 +47,19 @@ class CiteTests(unittest.TestCase):
         with self.assertRaises(SourcesError):
             scan_files(self.ws, {"manuscript_path": str(self.root)})
 
+
+    def test_fix_manuscript_inside_literature_rejected(self):
+        with self.assertRaises(SourcesError):
+            scan_files(self.ws, {"manuscript_path": "literature/SOURCES.md"})
+
+    def test_fix_draft_symlink_outside_rejected(self):
+        if not can_symlink(directory=False):
+            self.skipTest("Không tạo được liên kết.")
+        outside = self.root / "ngoai.md"
+        outside.write_text("@q\n", encoding="utf-8")
+        (self.ws / "draft" / "link.md").symlink_to(outside)
+        with self.assertRaises(SourcesError):
+            scan_files(self.ws, {})
 
 if __name__ == "__main__":
     unittest.main()

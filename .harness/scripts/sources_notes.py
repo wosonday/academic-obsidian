@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 import paper_front
+import paper_paths
 from sources_common import SourceItem, SourcesError
 
 TEMPLATE = Path(__file__).resolve().parents[1] / "templates" / "sources" / "PAPER-NOTE.md"
@@ -79,6 +80,9 @@ def index_notes(papers: Path) -> NoteIndex:
     errors: list[str] = []
     paths = sorted(papers.glob("*.md")) if papers.is_dir() else []
     for path in paths:
+        if paper_paths.is_link_like(path):
+            errors.append(f"{path.name}: là liên kết hoặc junction; thay bằng tệp thật trước khi đồng bộ")
+            continue
         fields, _, duplicates, problems = paper_front.inspect_front(_read(path))
         if duplicates or problems:
             errors.append(f"{path.name}: phần đầu hỏng hoặc có khóa trùng ({duplicates or problems[0]})")

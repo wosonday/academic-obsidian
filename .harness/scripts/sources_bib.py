@@ -30,7 +30,7 @@ def _entry_end(text: str, start: int, item_key: str) -> int:
 
 def rekey_entry(block: str, citekey: str, item_key: str) -> str:
     """Trả khối với khóa entry thay bằng `citekey`; mọi cú pháp ngoài tập hỗ trợ gây SourcesError."""
-    text = block.removeprefix("\ufeff").strip()
+    text = block.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n").strip()
     head = _HEAD.match(text)
     if not text.startswith("@") or head is None:
         raise SourcesError(f"Khối BibTeX của {item_key} không bắt đầu bằng @type{{khóa, hợp lệ.")
