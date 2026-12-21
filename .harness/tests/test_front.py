@@ -187,6 +187,13 @@ count: 007
         fields, _, _, problems = paper_front.inspect_front(text)
         self.assertEqual((problems, fields["read_status"]), ([], "unread"))
 
+    def test_fix2_lane_mapping_without_space_is_problem(self):
+        for item in ('"lane":"public"', "'lane':'public'", '"lane":public', '["lane":"public"]',
+                     '[{"lane":"unpublished"}]', "lane:public"):
+            with self.subTest(item=item):
+                text = f"---\nlane: unpublished\ntags:\n  - {item}\n---\n"
+                self.assertTrue(paper_front.inspect_front(text)[3])
+
 
 if __name__ == "__main__":
     unittest.main()

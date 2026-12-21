@@ -353,6 +353,49 @@ class SourcesTests(unittest.TestCase):
         self.run_sync(apply=True)
         self.assertTrue(index.read_bytes().startswith(b"<!-- generated"))
 
+    def test_fix2_marker_rechecked_when_index_appears_during_planning(self):
+        real_walk = paper_sources.sources_api.walk_tree
+
+        def pi_writes_index(*args, **kwargs):
+            (self.ws / "literature").mkdir(exist_ok=True)
+            (self.ws / "literature" / "SOURCES.md").write_text("# Của PI\n", encoding="utf-8")
+            return real_walk(*args, **kwargs)
+
+        with patch("paper_sources.sources_api.walk_tree", side_effect=pi_writes_index), \
+                self.assertRaisesRegex(SourcesError, "SOURCES.md"):
+            self.run_sync(apply=True)
+        self.assertEqual((self.ws / "literature" / "SOURCES.md").read_text(encoding="utf-8"), "# Của PI\n")
+
+    def test_fix2_rebind_second_run_writes_nothing(self):
+        self.run_sync(apply=True)
+        write_atomic(self.ws / "sources" / "sources-map.json", b"{}")
+        self.fetch.colls["EFGH5678"] = ("khác", None)
+        self.fetch.items["EFGH5678"] = [item("ITEM0003", "chen2023")]
+        paper_ws.update_meta(self.ws, {"zotero_collection": "EFGH5678"})
+        self.run_sync(apply=True, rebind=True)
+        with patch("paper_paths.write_atomic") as writes:
+            self.run_sync(apply=True)
+        self.assertEqual(writes.call_count, 0)
+
+    def test_fix2_sync_slot_only_in_header(self):
+        self.fetch.items = {ROOT_KEY: [item("ITEM0001", "moriasi2007", title="Bàn về {{sync_id}}")]}
+        self.run_sync(apply=True)
+        self.assertIn("Bàn về {{sync_id}}", (self.ws / "literature" / "SOURCES.md").read_text(encoding="utf-8"))
+
+    def test_fix2_note_replaced_by_link_before_apply(self):
+        if not can_symlink(directory=False):
+            self.skipTest("Không tạo được liên kết.")
+        self.run_sync(apply=True)
+        self.fetch.items[ROOT_KEY] = [item("ITEM0001", "moriasi2007", DOI="10.1000/a", title="Mới")]
+        plan = build_plan(self.ws, today=TODAY, fetch=self.fetch)
+        outside = self.root / "ngoai.md"
+        outside.write_bytes(self.note("moriasi2007").read_bytes())
+        self.note("moriasi2007").unlink()
+        self.note("moriasi2007").symlink_to(outside)
+        with self.assertRaises(SourcesError):
+            apply_plan(self.ws, plan)
+        self.assertTrue(self.note("moriasi2007").is_symlink())
+
     def test_move_no_overwrite(self):
         self.papers.mkdir(parents=True)
         src, dst = self.papers / "@a.md", self.papers / "@b.md"

@@ -152,16 +152,22 @@ def _locations(ws: Path, cites: list[Cite]) -> dict[str, list[str]]:
     return found
 
 
+def _snap_outputs(p: _Paths) -> dict[str, bytes | None]:
+    return {name: (_read(path) if path.exists() else None)
+            for name, path in (("snapshot", p.snapshot), ("refs", p.refs), ("index", p.index))}
+
+
 def _guard_inputs(p: _Paths, collection: str, old: Snapshot | None, has_notes: bool, rebind: bool,
-                  adopt_refs: bool) -> None:
+                  adopt_refs: bool, before: dict[str, bytes | None]) -> None:
     if old is None and has_notes:
         raise SourcesError("Mất citekeys.json trong khi đã có ghi chú; khôi phục tệp trước khi đồng bộ.")
     if old is not None and old.collection_key != collection and not rebind:
         raise SourcesError(f"citekeys.json gắn với {old.collection_key}, khác zotero_collection {collection}. "
                            "Dùng --rebind nếu muốn đổi collection.")
-    if old is None and p.refs.exists() and not adopt_refs:
+    if old is None and before["refs"] is not None and not adopt_refs:
         raise SourcesError("Đã có sources/refs.bib từ cách xuất cũ. Dùng --adopt-refs để đồng ý thay tệp này.")
-    if p.index.exists() and _read(p.index).decode("utf-8-sig", "replace").splitlines()[:1] != [MARKER]:
+    index = before["index"]
+    if index is not None and index.decode("utf-8-sig", "replace").splitlines()[:1] != [MARKER]:
         raise SourcesError("literature/SOURCES.md không do paper_ws.py sources sinh; không ghi đè.")
 
 
@@ -324,6 +330,7 @@ def build_plan(ws: Path, *, today: str, fetch: sources_api.JsonFetcher | None = 
     if leftovers:
         raise SourcesError("Có tệp đổi tên dở từ lần chạy bị ngắt: " + ", ".join(leftovers)
                            + ". Đổi tệp về tên `@<citekey>.md` ban đầu rồi chạy lại.")
+    before = _snap_outputs(p)
     old = load_snapshot(p.snapshot)
     index = index_notes(p.papers)
     if index.errors:
@@ -332,7 +339,7 @@ def build_plan(ws: Path, *, today: str, fetch: sources_api.JsonFetcher | None = 
     if twins:
         raise SourcesError("Nhiều ghi chú cùng zotero_key: " + "; ".join(
             f"{k} ({', '.join(f.name for f in index.by_item[k])})" for k in twins))
-    _guard_inputs(p, collection, old, bool(index.by_item), rebind, adopt_refs)
+    _guard_inputs(p, collection, old, bool(index.by_item), rebind, adopt_refs, before)
     tree = sources_api.walk_tree(collection, fetch)
     cites = scan_files(ws, meta)
     where = _locations(ws, cites)
@@ -357,15 +364,18 @@ def build_plan(ws: Path, *, today: str, fetch: sources_api.JsonFetcher | None = 
     if old is not None and old.collection_key != collection and (p.sources / "sources-map.json").exists():
         extra.append("sources/sources-map.json có thể còn trỏ tới collection cũ; kiểm lại trước khi dùng Notebook.")
     warnings = _warnings({k: live[k] for k in tree.items} | {k: live[k] for k in left}, {k: live[k] for k in left},
-                         where, sorted(set(where) - known), tree.skipped, extra)
+                         where, sorted(set(where) - known), tree.skipped, [])
     scope = "`draft/**/*.md`" + (", `manuscript_path`" if meta.get("manuscript_path") else "")
     draft_md = _render_sources(ws.name, SYNC_SLOT, scope, {k: live[k] for k in tree.items}, where, warnings)
     sync_id = _sync_id(snapshot, fields, bib, draft_md)
-    sources_md = draft_md.replace(SYNC_SLOT.encode(), sync_id.encode())
-    before = {name: (_read(path) if path.exists() else None)
-              for name, path in (("snapshot", p.snapshot), ("refs", p.refs), ("index", p.index))}
+    sources_md = draft_md.replace(SYNC_SLOT.encode(), sync_id.encode(), 1)
+    changed = sorted(name for name, data in _snap_outputs(p).items() if data != before[name])
+    if changed:
+        raise SourcesError("Tệp đầu ra vừa thay đổi trong lúc lập kế hoạch ("
+                           + ", ".join({"snapshot": "citekeys.json", "refs": "refs.bib", "index": "SOURCES.md"}[n]
+                                       for n in changed) + "); dừng, hãy chạy lại.")
     plan_snapshot = dump_snapshot(replace(snapshot, sync_id=sync_id))
-    messages = _messages(p, _summary(tree.items, notes), notes, plan_snapshot, bib, sources_md, warnings)
+    messages = _messages(p, _summary(tree.items, notes), notes, plan_snapshot, bib, sources_md, extra + warnings)
     return Plan(sync_id, plan_snapshot, notes, bib, sources_md, not p.base.exists(), messages, before)
 
 
@@ -395,6 +405,8 @@ def move_no_overwrite(src: Path, dst: Path) -> None:
 def _expect(ws: Path, before: bytes | None) -> Callable[[Path], None]:
     """Kiểm Drive mọi cấp và kiểm tệp đích vẫn đúng như lúc lập kế hoạch, gọi lại ngay trước khi thay."""
     def check(target: Path) -> None:
+        if paper_paths.is_link_like(target):
+            raise SourcesError(f"{target.name} là liên kết hoặc junction; không ghi qua liên kết.")
         paper_paths.check_drive(target)
         _drive_clear(ws)
         now = _read(target) if target.exists() else None
@@ -420,9 +432,15 @@ def _apply_note(ws: Path, w: NoteWrite) -> None:
 
 
 def _create_base(ws: Path, path: Path) -> None:
-    if path.exists():
-        raise SourcesError("literature/papers.base vừa xuất hiện; giữ nguyên tệp của PI.")
-    paper_paths.write_atomic(path, PAPERS_BASE.encode("utf-8"), check=_expect(ws, None))
+    """Tạo độc quyền: không bao giờ thay `papers.base` PI vừa tạo."""
+    _expect(ws, None)(path)
+    try:  # boundary: io
+        with open(path, "xb") as handle:
+            handle.write(PAPERS_BASE.encode("utf-8"))
+            handle.flush()
+            os.fsync(handle.fileno())
+    except FileExistsError as error:
+        raise SourcesError("literature/papers.base vừa xuất hiện; giữ nguyên tệp của PI.") from error
 
 
 def apply_plan(ws: Path, plan: Plan) -> None:

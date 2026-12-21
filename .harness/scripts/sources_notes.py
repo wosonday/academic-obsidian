@@ -89,7 +89,7 @@ def index_notes(papers: Path) -> NoteIndex:
             continue
         key = fields.get("zotero_key")
         if isinstance(key, int) and not isinstance(key, bool):
-            key = str(key)
+            key = str(key).zfill(8)
         if isinstance(key, str) and key:
             by_item.setdefault(key, []).append(path)
         else:

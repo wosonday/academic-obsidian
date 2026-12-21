@@ -67,6 +67,10 @@ class NoteTests(unittest.TestCase):
         (self.papers / "@so.md").write_text("---\nzotero_key: 23456789\n---\n", encoding="utf-8")
         self.assertIn("23456789", index_notes(self.papers).by_item)
 
+    def test_fix2_numeric_zotero_key_keeps_width(self):
+        (self.papers / "@so.md").write_text("---\nzotero_key: 00234567\n---\n", encoding="utf-8")
+        self.assertIn("00234567", index_notes(self.papers).by_item)
+
     def test_update_rejects_duplicate_machine_key(self):
         with self.assertRaises(SourcesError):
             update_note("---\ncitekey: a\ncitekey: b\n---\n", machine_fields(ITEM, True))

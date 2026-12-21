@@ -171,7 +171,11 @@ def _indented_problem(line: str, block: str | None, top_keys: set[str]) -> tuple
         rest = stripped[2:].lstrip(" ")
         if rest.startswith("{"):
             return False, block
-        if _quoted_scalar(rest) or not MAPPING_COLON.search(rest):
+        if _quoted_scalar(rest):
+            return True, "seq"
+        # Chỉ giá trị trơn mới được miễn kiểm khóa; mở bằng nháy, `[`, `{` hay bắt đầu bằng `lane:` thì kiểm như cũ.
+        plain = not rest.startswith(('"', "'", "[", "{")) and not rest.casefold().startswith("lane:")
+        if plain and not MAPPING_COLON.search(rest):
             return True, "seq"
         rest_match = KEY.fullmatch(rest)
         if rest_match and (rest_match["key"].lower() == "lane" or rest_match["key"].lower() in top_keys):

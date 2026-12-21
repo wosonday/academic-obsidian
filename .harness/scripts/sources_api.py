@@ -87,7 +87,7 @@ def default_json_fetch(method: str, url: str, body: bytes | None = None) -> tupl
             raw, total = response.read(), response.headers.get("Total-Results")
         return json.loads(raw.decode("utf-8")), total
     except urllib.error.HTTPError as error:
-        if method == "POST":
+        if method == "POST" and error.code == 404:
             raise SourcesError(f"Better BibTeX chưa cài hoặc chưa bật trong Zotero (HTTP {error.code}). "
                                "Cài Better BibTeX, khởi động lại Zotero rồi chạy lại.") from error
         raise SourcesError(f"API cục bộ trả HTTP {error.code} cho {urllib.parse.urlsplit(url).path}.") from error

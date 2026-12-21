@@ -87,6 +87,11 @@ class PageFetch:
 
 
 class ApiTests(unittest.TestCase):
+    def setUp(self):
+        network = patch("urllib.request.OpenerDirector.open", side_effect=AssertionError("gọi mạng thật"))
+        self.network = network.start()
+        self.addCleanup(network.stop)
+
     def test_allowlist(self):
         for method, url in (("GET", "http://127.0.0.1:23119/api/users/0/groups"),
                             ("POST", f"{BASE}/collections/{ROOT_KEY}"),
@@ -98,6 +103,7 @@ class ApiTests(unittest.TestCase):
                             ("GET", f"https://127.0.0.1:23119/api/users/0/collections/{ROOT_KEY}")):
             with self.subTest(method=method, url=url), self.assertRaises(SourcesError):
                 default_json_fetch(method, url)
+        self.network.assert_not_called()
 
     def test_missing_collection_is_error(self):
         with self.assertRaisesRegex(SourcesError, "không tồn tại"):
@@ -177,6 +183,7 @@ class ApiTests(unittest.TestCase):
                 ("GET", f"{BASE}/items?itemKey=ITEM0001&itemKey=ITEM0002", None)):
             with self.subTest(url=url, body=body), self.assertRaises(SourcesError):
                 default_json_fetch(method, url, body)
+        self.network.assert_not_called()
 
     def test_fix_http_error_names_better_bibtex(self):
         def http_404(request, timeout=None):
@@ -188,6 +195,13 @@ class ApiTests(unittest.TestCase):
                 default_json_fetch("POST", "http://127.0.0.1:23119/better-bibtex/json-rpc", body)
             with self.assertRaisesRegex(SourcesError, "HTTP 404"):
                 default_json_fetch("GET", f"{BASE}/collections/{ROOT_KEY}")
+
+        def http_500(request, timeout=None):
+            raise urllib.error.HTTPError(request.full_url, 500, "Server Error", {}, None)
+
+        with patch("urllib.request.OpenerDirector.open", side_effect=http_500):
+            with self.assertRaisesRegex(SourcesError, "^API cục bộ trả HTTP 500"):
+                default_json_fetch("POST", "http://127.0.0.1:23119/better-bibtex/json-rpc", body)
 
     def test_fix_control_chars_in_collection_name(self):
         fake = FakeZotero({"COLL0001": ("A\rB", ROOT_KEY)}, {"COLL0001": [raw("ITEM0001")]})
