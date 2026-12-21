@@ -10,7 +10,7 @@ description: Kiểm nguồn, nạp bài đã công bố và truy vấn NotebookL
 
 ## Trước khi gọi
 
-- `lane: unpublished` là chế độ chặt nhất. Notebook chỉ nhận bài đã công bố của người khác qua danh sách tin cậy. Không bao giờ gửi nội dung của bài này, kể cả `draft/`, `lab/`, `results_bundle`, `code_repo`, `project_root`, prompt hay dữ liệu chưa công bố.
+- `lane: unpublished` là chế độ chặt nhất. Notebook chỉ nhận bài đã công bố của người khác qua danh sách tin cậy. Không bao giờ gửi nội dung của bài này, kể cả `draft/`, `lab/`, `results_bundle`, `code_repo`, `project_root`, prompt hay dữ liệu chưa công bố. Không gửi `literature/`, `sources/refs.bib`, `sources/citekeys.json` hay `sources/sources-map.json` lên Notebook, kể cả trích đoạn trong câu hỏi.
 - `lane: public` nghĩa là bài của workspace đã công bố. Vẫn áp dụng cùng danh sách tin cậy.
 - Nếu `lane` thiếu, sai giá trị, trùng khóa hoặc có dòng mơ hồ liên quan đến `lane`, trạng thái là `invalid`. Chặn mọi lệnh `nb` đến khi sửa metadata.
 - Kiểm DOI hợp lệ hoặc nhãn `verified-public`. Chỉ PI gắn `verified-public`. Luôn chặn nhãn `unpublished`, `draft`, `private`, `confidential`, `retracted`.

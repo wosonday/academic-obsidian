@@ -44,6 +44,10 @@ LANE_RULES = (
     "Nếu `lane` thiếu, sai giá trị, trùng khóa hoặc có dòng mơ hồ liên quan đến `lane`, trạng thái là `invalid`. "
     "Chặn mọi lệnh `nb` đến khi sửa metadata.",
 )
+SOURCES_RULE = (
+    "Không gửi `literature/`, `sources/refs.bib`, `sources/citekeys.json` hay `sources/sources-map.json` "
+    "lên Notebook, kể cả trích đoạn trong câu hỏi."
+)
 TEXT_CONTRACTS = {
     "rules/LAB-RULES.md": (
         "Không chạy `nlm chat start`.",
@@ -53,21 +57,21 @@ TEXT_CONTRACTS = {
         "Agent chỉ báo, không tự xóa.",
     ),
     "docs/ZOTERO-NOTEBOOK.md": (
-        *LANE_RULES,
+        *LANE_RULES, SOURCES_RULE,
         "Nguồn cần DOI hợp lệ hoặc nhãn `verified-public` do PI gắn.",
         "Các nhãn `unpublished`, `draft`, `private`, `confidential`, `retracted` luôn chặn.",
         "Chỉ bài đã công bố, ưu tiên DOI hoặc URL. PDF cần PI duyệt từng lần.",
     ),
     "skills/nlm-cli/SKILL.md": (
-        *LANE_RULES, "Cấm `nlm chat start`.", "Chỉ PI gắn `verified-public`.",
+        *LANE_RULES, SOURCES_RULE, "Cấm `nlm chat start`.", "Chỉ PI gắn `verified-public`.",
         "Luôn chặn nhãn `unpublished`, `draft`, `private`, `confidential`, `retracted`.",
     ),
     "templates/workspace/PAPER.md": (
-        *LANE_RULES,
+        *LANE_RULES, SOURCES_RULE,
         "Cả hai chế độ đều yêu cầu DOI hợp lệ hoặc nhãn `verified-public` do PI gắn và không có nhãn cấm.",
         "Loại nguồn có nhãn `unpublished`, `draft`, `private`, `confidential` hoặc `retracted`.",
     ),
-    "docs/WORKSPACE.md": LANE_RULES,
+    "docs/WORKSPACE.md": (*LANE_RULES, SOURCES_RULE),
 }
 REQUIRED = {
     *CONTRACTS, *TEXT_CONTRACTS, "templates/workspace/WORKSPACE.md", MODEL_DOC, "ACADEMIC.md", "docs/GATES.md", "docs/LAB-VAULT.md",

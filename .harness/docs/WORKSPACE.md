@@ -30,6 +30,12 @@ Academic/
     CLAUDE.md
     AGENTS.md
     sources/
+      refs.bib
+      citekeys.json
+    literature/
+      SOURCES.md
+      papers.base
+      papers/@<citekey>.md
     draft/
     lab/
       decisions/
@@ -43,6 +49,7 @@ Academic/
 
 - `new` tạo `WORKSPACE.md` để theo dõi tiến độ và `PAPER.md` để ghi quy tắc riêng. Đặt bản thảo trong `draft/`.
 - Lúc mới tạo, `sources/` là thư mục rỗng. Task 5 quy định lược đồ và tạo `sources/sources-map.json`. Lệnh `zotero-cli export --format bibtex` hiện hỏng. Để tạo `sources/refs.bib`, dùng `export_bib` trong `scripts/paper_zotero.py` qua API cục bộ chỉ đọc của [Zotero](ZOTERO-NOTEBOOK.md).
+- Workspace có `zotero_collection` dùng `paper_ws.py sources` để sinh `sources/refs.bib`, `sources/citekeys.json` và thư mục `literature/`. Xem mục [Nguồn và ghi chú bài báo](#nguồn-và-ghi-chú-bài-báo).
 - `HOME.md` tổng hợp công việc ở Task 3. Các tệp `CLAUDE.md` và `AGENTS.md` do bước đồng bộ ở Task 6 sinh ra.
 
 ### Vị trí hồ sơ lab
@@ -50,6 +57,27 @@ Academic/
 Khi không có `project_root`, lệnh `new` gọi `lab_gates.init_vault` ngay tại workspace để tạo [hồ sơ lab](LAB-VAULT.md). Khi có `project_root`, lệnh chỉ ghi đường dẫn vào phần đầu `WORKSPACE.md`. Các công cụ kiểm cổng dùng thư mục cha của `lab/` làm gốc dự án.
 
 Với dự án có sẵn ngoài vault, đặt `project_root` trỏ đến thư mục dự án đó. Giữ nguyên `lab/` và `code/` tại đó. Không tạo thêm `lab/` trong workspace. Giữ `lane: unpublished` ở G1. Chỉ tra cứu bài đã công bố của người khác qua danh sách tin cậy. Tuyệt đối không gửi nội dung của dự án lên Notebook.
+
+## Nguồn và ghi chú bài báo
+
+Lệnh `python -B scripts/paper_ws.py sources <slug>` đọc cây collection Zotero của bài, kể cả collection con, qua API cục bộ chỉ đọc. Lệnh cần Better BibTeX để có citekey. Mặc định lệnh chỉ in kế hoạch. Thêm `--apply` để ghi.
+
+| Tệp | Chủ sở hữu | Nội dung |
+|---|---|---|
+| `sources/refs.bib` | Lệnh | BibTeX của mọi bài trong cây, khóa là citekey Better BibTeX. |
+| `sources/citekeys.json` | Lệnh | Ảnh chụp `item key → citekey`, ngày thấy lần đầu và `sync_id`. |
+| `literature/papers/@<citekey>.md` | PI, trừ khóa máy | Ghi chú đọc. Lệnh chỉ cập nhật khóa máy trong phần đầu tệp. Thân tệp, `read_status` và khóa PI tự thêm được giữ nguyên. |
+| `literature/SOURCES.md` | Lệnh | Bài theo chương, nơi trích trong `draft/` và `manuscript_path`, khóa lạ, bài retracted, DOI trùng. |
+| `literature/papers.base` | PI | Bảng Obsidian Bases. Lệnh chỉ tạo khi chưa có. |
+
+Ghi chú được nhận diện theo `zotero_key`, không theo tên tệp. Khi Better BibTeX đổi citekey của một bài đang được trích, lệnh dừng và liệt kê nơi trích.
+
+- `--apply`: ghi theo thứ tự `citekeys.json`, ghi chú, `papers.base`, `refs.bib`, `SOURCES.md`.
+- `--accept-rekey ITEM ...`: chấp nhận citekey mới của các mục nêu tên rồi đổi tên ghi chú. Sửa trích dẫn trong bản thảo bằng tay.
+- `--rebind`: đổi sang `zotero_collection` mới. Ghi chú của collection cũ được giữ với `in_collection: false`.
+- `--adopt-refs`: thay `sources/refs.bib` do `export_bib` tạo trước đây.
+
+Các cờ trên không tự ghi nếu thiếu `--apply`. Khi workspace đã có `citekeys.json` hoặc ghi chú mang `zotero_key`, `export_bib` từ chối ghi `refs.bib`.
 
 ## Git
 
@@ -130,7 +158,7 @@ zotero_collection: "00123456"
 
 ### Quyền dùng Notebook
 
-- `lane: unpublished` là chế độ chặt nhất. Notebook chỉ nhận bài đã công bố của người khác qua danh sách tin cậy. Không bao giờ gửi nội dung của bài này, kể cả `draft/`, `lab/`, `results_bundle`, `code_repo`, `project_root`, prompt hay dữ liệu chưa công bố.
+- `lane: unpublished` là chế độ chặt nhất. Notebook chỉ nhận bài đã công bố của người khác qua danh sách tin cậy. Không bao giờ gửi nội dung của bài này, kể cả `draft/`, `lab/`, `results_bundle`, `code_repo`, `project_root`, prompt hay dữ liệu chưa công bố. Không gửi `literature/`, `sources/refs.bib`, `sources/citekeys.json` hay `sources/sources-map.json` lên Notebook, kể cả trích đoạn trong câu hỏi.
 - `lane: public` nghĩa là bài của workspace đã công bố. Vẫn áp dụng cùng danh sách tin cậy.
 - Nếu `lane` thiếu, sai giá trị, trùng khóa hoặc có dòng mơ hồ liên quan đến `lane`, trạng thái là `invalid`. Chặn mọi lệnh `nb` đến khi sửa metadata.
 
@@ -172,3 +200,6 @@ Lệnh `check` im lặng khi không có phát hiện. Lệnh in từng phát hi�
 | `WS011` | Khóa frontmatter xuất hiện nhiều lần. | Đối chiếu các giá trị và giữ đúng một dòng cho mỗi khóa. |
 | `WS012` | Không có `WORKSPACE.md`. | Kiểm tra slug và khôi phục tệp của bài. |
 | `WS013` | Dòng frontmatter mơ hồ hoặc sai cú pháp. | Sửa dòng được báo, dùng `key: value` ở đầu dòng, không dùng tab, dấu nháy quanh khóa hay khoảng trắng trước dấu hai chấm. |
+| `WS014` | `sources/citekeys.json` hỏng. | Khôi phục tệp từ bản sao lưu rồi chạy lại `paper_ws.py sources`. |
+| `WS015` | `citekeys.json` gắn với collection khác `zotero_collection`. | Sửa `zotero_collection` hoặc chạy `paper_ws.py sources <slug> --rebind --apply`. |
+| `WS016` | `sync_id` của `literature/SOURCES.md` lệch `citekeys.json`, thường do lần ghi bị ngắt. | Chạy lại `paper_ws.py sources <slug> --apply`. |

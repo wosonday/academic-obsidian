@@ -36,6 +36,7 @@ Mặc định chỉ lập kế hoạch. Cầu Academic chỉ ghi khi có `--appl
 
 - Dùng `add doi <DOI> -c <key> --tags "paper:<slug>" --attach-mode none` để ưu tiên liên kết. Mặc định `--if-exists file` dùng lại mục và thêm collection hoặc nhãn còn thiếu. Chọn `skip` nếu phải giữ nguyên mục cũ.
 - Kiểm khóa, metadata và collection sau khi ghi. Lệnh `zotero-cli export --format bibtex` hiện hỏng dù có thể trả `ok: true`. Dùng `export_bib` trong `scripts/paper_zotero.py` để lấy BibTeX theo `itemKey` qua [API cục bộ chỉ đọc](../../docs/ZOTERO-NOTEBOOK.md) của Zotero tại `127.0.0.1:23119`. Hàm giữ nguyên `refs.bib` khi có lỗi hoặc collection rỗng. Dừng khi ghi lỗi, không chèn tài liệu bằng tay.
+- Workspace có quản lý nguồn dùng `paper_ws.py sources` để sinh `refs.bib`, `citekeys.json` và ghi chú `literature/`. Ở đó `export_bib` từ chối ghi. Tra citekey trong `sources/citekeys.json` hoặc bằng `zotero-cli search --mode citekey`.
 - Ghi chú nhận Markdown qua `notes create --item-key <key> --text -`. Xem `notes list --raw-html` để giữ liên kết và ảnh khi cập nhật. Dùng `notes update --append` để nối cuối.
 
 ## Chú thích PDF

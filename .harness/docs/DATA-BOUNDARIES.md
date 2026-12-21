@@ -19,9 +19,9 @@ Ví dụ phạm vi trong chỉ dẫn dự án.
 data:
   public: data/public/**
   restricted: data/restricted/**
-  unpublished: data/derived/**, results/**, draft/**, lab/**, results_bundle, code_repo, project_root
+  unpublished: data/derived/**, results/**, draft/**, lab/**, literature/**, sources/refs.bib, sources/citekeys.json, sources/sources-map.json, results_bundle, code_repo, project_root
 ```
 
-- Không đưa bản thảo, dữ liệu, kết quả, câu hỏi hay prompt chưa công bố lên Notebook hoặc gemini-api Free Tier. [Notebook](ZOTERO-NOTEBOOK.md) chỉ nhận bài đã công bố. Không gửi dữ liệu hạn chế hay phản biện kín.
+- Không đưa bản thảo, dữ liệu, kết quả, câu hỏi hay prompt chưa công bố lên Notebook hoặc gemini-api Free Tier. [Notebook](ZOTERO-NOTEBOOK.md) chỉ nhận bài đã công bố. Ghi chú đọc trong `literature/` và danh mục nguồn của bài cũng là nội dung chưa công bố. Không gửi dữ liệu hạn chế hay phản biện kín.
 - Tách dữ liệu nhạy cảm khỏi thư mục giao bên ngoài. Chỉ giao thao tác mã đơn giản với tệp cho phép và dữ liệu giả sau khi đã kiểm chứng môi trường cô lập. Chưa kiểm chứng thì không giao.
 - Dùng dữ liệu giả khi thử. Kiểm phạm vi tệp trước khi nhận kết quả. Dừng và chuyển về nhóm tin cậy nếu công việc cần dữ liệu bị bảo vệ. Không tải dữ liệu hoặc kết quả của lab lên dịch vụ ngoài.
