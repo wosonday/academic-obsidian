@@ -200,3 +200,16 @@ Ngày 2026-12-21, chuẩn bị bản công khai của vault Academic.
 - Kiểm tra cuối trước khi công khai (2026-12-21): hai lượt Codex + agy song song trên đúng tập tệp sẽ công khai. Lượt 1 tìm 6 lỗi chặn (tệp/symlink ngay dưới workspace/, HOME thật có đường dẫn máy, dữ liệu phiên của plugin trong .obsidian, is_git_ignored tin cấu hình toàn cục, GIT001 cắt khoảng trắng và bỏ qua phủ định, định danh thật trong Task 0 và test); đã sửa. Lượt 2: không còn lỗi chặn. Claude bổ sung ignore bản sao xung đột Drive ở gốc vault. Kết quả: 77 tệp, lint 0 lỗi, 367 test đạt ở Windows và WSL, quét không còn định danh thật/email/bí mật/tên đề tài. Còn mở (không chặn): cảnh báo khi project_root nằm trong vùng git chưa bảo vệ; PI xác nhận quyền phân phối mã thư viện có ghi nguồn sao chép.
 - Công khai mã harness (2026-12-21): PI đồng ý; tạo commit gốc mới (không nối lịch sử cũ) từ đúng tập tệp đã kiểm, email noreply chỉ cho kho này, force-push có lease gắn với commit cũ; GitHub còn đúng 1 commit. Commit cũ vẫn mở được qua SHA đến khi GitHub dọn (PI tự quyết việc nhờ GitHub Support).
 - Dọn dữ liệu thử Task 0 (2026-12-21, PI đồng ý): đã xóa notebook thử trên NotebookLM (kèm hai nguồn trùng). Collection thử và mục thử trong Zotero CHƯA xóa được vì Zotero đang tắt (lệnh ghi báo từ chối kết nối); làm lại khi PI mở Zotero.
+
+## Nguồn và ghi chú bài báo cho từng workspace
+
+Ngày 2026-12-21, nhánh `feat/workspace-sources`, theo [đặc tả](docs/specs/2026-12-21-workspace-sources-design.md) và [kế hoạch](docs/plans/2026-12-21-workspace-sources.md).
+
+- Lệnh mới `paper_ws.py sources <slug>` đọc cây collection Zotero qua API cục bộ chỉ đọc, lấy citekey Better BibTeX, sinh `sources/refs.bib`, `sources/citekeys.json`, ghi chú `literature/papers/@<citekey>.md`, `literature/SOURCES.md` và `literature/papers.base`. Mặc định chạy thử, chỉ ghi khi có `--apply`. Ghi chú nhận diện theo `zotero_key`, giữ nguyên thân và khóa PI tự thêm.
+- Thêm `WS014`–`WS016`, chặn `export_bib` ở workspace đã quản lý nguồn, `citecheck` dùng cả cây collection. Khóa ranh giới Notebook cho `literature/` và ba tệp `sources/` bằng `SOURCES_RULE`.
+
+### Kiểm chứng
+
+- Hai vòng phản biện Codex + agy trên mã. Vòng 1: Codex 7 lỗi chặn (hoán đổi citekey, phục hồi sau ngắt, cửa sổ ghi đè chỉnh sửa của PI, liên kết từng tệp, bài rời cây đổi khóa, `sync_id` thiếu chỉ mục, danh tính mục API), agy 4 lỗi chặn (kiểm `lane` trong danh sách, Obsidian lưu lại thuộc tính, kiểm Drive mọi cấp, lỗi HTTP 404 của Better BibTeX báo nhầm). Vòng 2: cả hai cùng phát hiện một hồi quy mới ở kiểm `lane`, Codex thêm thời điểm chụp tệp đầu ra và cô lập test mạng. Mọi lỗi đã sửa có test đỏ trước, xanh sau; ba trường hợp giữ nguyên có lý do ghi trong sổ phiên.
+- Trên Windows và WSL (Python 3.12.3), `lint_harness.py` báo 0 lỗi. `unittest discover` chạy 464 ca, chỉ còn 4 lỗi sẵn có của việc Task 5 chưa commit (`test_nb.py`, `test_lint.py`).
+- Chạy thử chỉ đọc với Zotero thật: đọc được cây collection của workspace seminar, dừng đúng ở bước citekey với thông báo cài Better BibTeX, không tạo tệp nào. Còn chờ: PI cài Better BibTeX, thử sáu mục tiên quyết của đặc tả, chạy `--apply` cho workspace seminar.
