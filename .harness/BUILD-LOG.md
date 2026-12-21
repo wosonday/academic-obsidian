@@ -203,7 +203,7 @@ Ngày 2026-12-21, chuẩn bị bản công khai của vault Academic.
 
 ## Nguồn và ghi chú bài báo cho từng workspace
 
-Ngày 2026-12-21, nhánh `feat/workspace-sources`, theo [đặc tả](docs/specs/2026-12-21-workspace-sources-design.md) và [kế hoạch](docs/plans/2026-12-21-workspace-sources.md).
+Ngày 2026-12-21, nhánh `feat/workspace-sources`, theo [đặc tả](docs/specs/2026-12-21-workspace-sources-design.md) và kế hoạch cài đặt đi kèm.
 
 - Lệnh mới `paper_ws.py sources <slug>` đọc cây collection Zotero qua API cục bộ chỉ đọc, lấy citekey Better BibTeX, sinh `sources/refs.bib`, `sources/citekeys.json`, ghi chú `literature/papers/@<citekey>.md`, `literature/SOURCES.md` và `literature/papers.base`. Mặc định chạy thử, chỉ ghi khi có `--apply`. Ghi chú nhận diện theo `zotero_key`, giữ nguyên thân và khóa PI tự thêm.
 - Thêm `WS014`–`WS016`, chặn `export_bib` ở workspace đã quản lý nguồn, `citecheck` dùng cả cây collection. Khóa ranh giới Notebook cho `literature/` và ba tệp `sources/` bằng `SOURCES_RULE`.
