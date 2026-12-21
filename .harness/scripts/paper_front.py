@@ -3,11 +3,13 @@
 
 Supported subset of YAML, enough for WORKSPACE.md:
 `key: value`, one level of nesting by indentation (flattened to `parent.child`),
-inline lists `[a, b]`, integers, and quoted strings. CRLF and a UTF-8 BOM are accepted.
+inline lists `[a, b]`, block lists (`- item` lines under a key, as Obsidian Properties writes them),
+`true`/`false`, integers, and quoted strings. CRLF and a UTF-8 BOM are accepted.
 """
 
 from collections import Counter
 from collections.abc import Iterator
+import json
 import re
 
 RAW_LINE_BREAK = re.compile(r"\r\n|\n|\r")
@@ -27,13 +29,72 @@ def _split_lines(text: str) -> list[str]:
     return lines
 
 
+SEQ_ITEM = re.compile(r"(?P<indent> *)- (?P<value>.*?)[ \t]*")
+FrontValue = str | bool | list[str]
+
+
+def _split_inline(inner: str) -> list[str]:
+    """Tách `a, "b, c"` theo dấu phẩy nằm ngoài cặp nháy."""
+    items, current, quote = [], [], ""
+    index = 0
+    while index < len(inner):
+        char = inner[index]
+        if quote:
+            current.append(char)
+            if char == "\\" and quote == '"' and index + 1 < len(inner):
+                current.append(inner[index + 1])
+                index += 1
+            elif char == quote:
+                quote = ""
+        elif char in "\"'":
+            quote = char
+            current.append(char)
+        elif char == ",":
+            items.append("".join(current).strip())
+            current = []
+        else:
+            current.append(char)
+        index += 1
+    items.append("".join(current).strip())
+    return items
+
+
 def _value(raw: str) -> object:
     if raw.startswith("[") and raw.endswith("]"):
         inner = raw[1:-1].strip()
-        return [_unquote(item.strip()) for item in inner.split(",")] if inner else []
+        return [_unquote(item) for item in _split_inline(inner)] if inner else []
+    if raw in ("true", "false"):
+        return raw == "true"
     if len(raw) <= 18 and raw.isascii() and raw.isdecimal():
         return int(raw)
     return _unquote(raw)
+
+
+def _quoted_scalar(raw: str) -> bool:
+    return len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in "\"'"
+
+
+def _sequences(lines: list[str], end: int) -> dict[str, list[str]]:
+    """Khóa cấp đầu không giá trị mà mọi dòng con đều là `- giá trị` thành danh sách."""
+    found: dict[str, list[str]] = {}
+    index = 1
+    while index < end:
+        match = KEY.fullmatch(lines[index])
+        index += 1
+        if not match or match["indent"] or match["value"]:
+            continue
+        items: list[str] = []
+        while index < end and (lines[index].startswith((" ", "- ")) or not lines[index].strip()):
+            item = SEQ_ITEM.fullmatch(lines[index])
+            if lines[index].strip() and not item:
+                items = []
+                break
+            if item:
+                items.append(_unquote(item["value"]))
+            index += 1
+        if items:
+            found[match["key"]] = items
+    return found
 
 
 def _unquote(raw: str) -> str:
@@ -100,6 +161,8 @@ def _indented_problem(line: str, block: str | None, top_keys: set[str]) -> tuple
         rest = stripped[2:].lstrip(" ")
         if rest.startswith("{"):
             return False, block
+        if _quoted_scalar(rest):
+            return True, "seq"
         rest_match = KEY.fullmatch(rest)
         if rest_match and (rest_match["key"].lower() == "lane" or rest_match["key"].lower() in top_keys):
             return False, block
@@ -176,6 +239,7 @@ def inspect_front(text: str) -> tuple[dict[str, object], int, list[str], list[st
         counts[key] += 1
     for key in [k for k in fields if fields[k] == "" and any(o.startswith(k + ".") for o in fields)]:
         del fields[key]
+    fields.update(_sequences(lines, end))
     duplicates = [key for key, count in counts.items() if count > 1]
     return fields, end + 1, duplicates, _problems(lines, end)
 
@@ -191,7 +255,17 @@ def parse_front(text: str) -> tuple[dict[str, object], int]:
     return fields, body
 
 
-def _replace_front(lines: list[str], end: int, updates: dict[str, str]) -> list[str]:
+def _render(key: str, value: FrontValue) -> list[str]:
+    if isinstance(value, bool):
+        return [f"{key}: {'true' if value else 'false'}"]
+    if isinstance(value, list):
+        if not value:
+            return [f"{key}: []"]
+        return [f"{key}:", *(f"  - {json.dumps(item, ensure_ascii=False)}" for item in value)]
+    return [f"{key}: {value}"]
+
+
+def _replace_front(lines: list[str], end: int, updates: dict[str, FrontValue]) -> list[str]:
     pending = dict(updates)
     dropping = False
     new_front: list[str] = []
@@ -210,21 +284,33 @@ def _replace_front(lines: list[str], end: int, updates: dict[str, str]) -> list[
         match = KEY.fullmatch(line)
         if match and not match["indent"] and match["key"] in pending:
             key = match["key"]
-            new_front.append(f"{key}: {pending.pop(key)}")
+            new_front.extend(_render(key, pending.pop(key)))
             dropping = match["value"] in ("", "|", ">")
         else:
             new_front.append(line)
-    new_front.extend(f"{key}: {value}" for key, value in pending.items())
+    for key, value in pending.items():
+        new_front.extend(_render(key, value))
     return new_front
 
 
-def set_front(text: str, updates: dict[str, str]) -> str:
-    """Cập nhật các khóa cấp đầu, giữ kiểu xuống dòng và bỏ BOM."""
+def _check_value(key: str, value: object) -> None:
+    if isinstance(value, bool):
+        return
+    items = value if isinstance(value, list) else [value]
+    for item in items:
+        if not isinstance(item, str) or LINE_BREAK.search(item):
+            raise ValueError(f"Giá trị của {key} không được chứa ký tự xuống dòng.")
+
+
+def set_front(text: str, updates: dict[str, FrontValue]) -> str:
+    """Cập nhật các khóa cấp đầu, giữ kiểu xuống dòng và bỏ BOM.
+
+    `str` là giá trị đã định dạng, `bool` ghi true/false, `list[str]` ghi dạng khối `  - "..."`.
+    """
     for key, value in updates.items():
         if not isinstance(key, str) or not VALID_KEY.fullmatch(key):
             raise ValueError(f"Tên khóa không hợp lệ: {key!r}")
-        if not isinstance(value, str) or LINE_BREAK.search(value):
-            raise ValueError(f"Giá trị của {key} không được chứa ký tự xuống dòng.")
+        _check_value(key, value)
     text = text.removeprefix("\ufeff")
     newline = "\r\n" if "\r\n" in text else "\n"
     lines = _split_lines(text)

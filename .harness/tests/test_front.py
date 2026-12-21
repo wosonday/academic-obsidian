@@ -147,6 +147,28 @@ count: 007
                 self.assertEqual(parse_front(out)[0][good], "val")
                 self.assertEqual(paper_front.front_problems(out), [])
 
+    def test_block_list_round_trip(self):
+        text = set_front("---\na: 1\n---\nthân\n",
+                         {"chapters": ["Vietnam, North", "1: Intro"], "in_collection": True})
+        self.assertIn('chapters:\n  - "Vietnam, North"\n  - "1: Intro"\n', text)
+        self.assertEqual(parse_front(text)[0]["chapters"], ["Vietnam, North", "1: Intro"])
+        self.assertIs(parse_front(text)[0]["in_collection"], True)
+        self.assertTrue(text.endswith("---\nthân\n"))
+        self.assertEqual(paper_front.front_problems(text), [])
+
+    def test_obsidian_block_list_and_quoted_inline(self):
+        text = '---\ntags:\n  - a\n  - "b: c"\nx: ["p, q", r]\ny: "true"\nz: []\n---\n'
+        fields = parse_front(text)[0]
+        self.assertEqual((fields["tags"], fields["x"], fields["y"], fields["z"]),
+                         (["a", "b: c"], ["p, q", "r"], "true", []))
+        self.assertEqual(paper_front.front_problems(text), [])
+
+    def test_list_rejects_line_break_and_replaces_whole_block(self):
+        with self.assertRaises(ValueError):
+            set_front("---\na: 1\n---\n", {"c": ["x\ny"]})
+        text = set_front('---\nc:\n  - "old"\n  - "old2"\nd: 1\n---\n', {"c": ["new"], "e": []})
+        self.assertEqual(parse_front(text)[0], {"c": ["new"], "d": 1, "e": []})
+
 
 if __name__ == "__main__":
     unittest.main()
