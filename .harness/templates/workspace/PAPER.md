@@ -13,7 +13,7 @@
 - Nếu `lane` thiếu, sai giá trị, trùng khóa hoặc có dòng mơ hồ liên quan đến `lane`, trạng thái là `invalid`. Chặn mọi lệnh `nb` đến khi sửa metadata.
 - Cả hai chế độ đều yêu cầu DOI hợp lệ hoặc nhãn `verified-public` do PI gắn và không có nhãn cấm. Ưu tiên liên kết DOI/URL. PDF bài đã công bố cần PI duyệt từng lần.
 - Loại nguồn có nhãn `unpublished`, `draft`, `private`, `confidential` hoặc `retracted`. Nếu nguồn đã nạp bị chặn, dừng truy vấn và báo PI.
-- Không gửi bản thảo, hồ sơ lab, mã dự án, dữ liệu hạn chế, kết quả hoặc câu hỏi chứa nội dung chưa công bố. Không gọi Notebook trong phiên đọc bản thảo.
+- Không gửi bản thảo, hồ sơ lab, mã dự án, dữ liệu hạn chế, kết quả hoặc câu hỏi chứa nội dung chưa công bố. Không gọi Notebook trong phiên đọc bản thảo hay ghi chú `literature/`.
 
 ## Trích dẫn
 

@@ -181,7 +181,8 @@ def _sources_issues(ws: Path, collection: object) -> list[str]:
     if snapshot is not None and _valid_collection(collection) and snapshot.collection_key != collection:
         issues.append(f"WS015 citekeys.json gắn với {snapshot.collection_key}, khác zotero_collection {collection}.")
     if snapshot is not None and _sync_id_of(ws / "literature" / "SOURCES.md") != snapshot.sync_id:
-        issues.append("WS016 sync_id của literature/SOURCES.md lệch citekeys.json; chạy lại paper_ws.py sources --apply.")
+        issues.append(f"WS016 sync_id của literature/SOURCES.md lệch citekeys.json; chạy lại "
+                      f"paper_ws.py sources {ws.name} --apply.")
     return issues
 
 

@@ -322,6 +322,37 @@ class SourcesTests(unittest.TestCase):
             self.run_sync(apply=True)
         self.assertEqual(writes.call_count, 0)
 
+    def test_fix_messages_cover_every_write(self):
+        self.run_sync(apply=True)
+        (self.ws / "literature" / "papers.base").unlink()
+        plan = self.run_sync()
+        self.assertTrue(any("papers.base" in m for m in plan.messages))
+        self.assertFalse(any(m == "Không có thay đổi." for m in plan.messages))
+        self.assertTrue(plan.messages[0].startswith("2 bài"))
+
+    def test_fix_vault_drive_copy_during_write(self):
+        self.run_sync(apply=True)
+        self.fetch.items[ROOT_KEY] = [item("ITEM0001", "moriasi2007", DOI="10.1000/a", title="Mới")]
+        plan = build_plan(self.ws, today=TODAY, fetch=self.fetch)
+        before = self.note("moriasi2007").read_bytes()
+        real_mkstemp = paper_paths.tempfile.mkstemp
+
+        def drive_copy(*args, **kwargs):
+            if kwargs.get("prefix", "").startswith(".@moriasi2007.md."):
+                (self.root / "HOME (1).md").write_text("x", encoding="utf-8")
+            return real_mkstemp(*args, **kwargs)
+
+        with patch("paper_paths.tempfile.mkstemp", side_effect=drive_copy), self.assertRaises(SourcesError):
+            apply_plan(self.ws, plan)
+        self.assertEqual(self.note("moriasi2007").read_bytes(), before)
+
+    def test_fix_sources_md_bom_crlf_marker_accepted(self):
+        self.run_sync(apply=True)
+        index = self.ws / "literature" / "SOURCES.md"
+        index.write_bytes(b"\xef\xbb\xbf" + index.read_bytes().replace(b"\n", b"\r\n"))
+        self.run_sync(apply=True)
+        self.assertTrue(index.read_bytes().startswith(b"<!-- generated"))
+
     def test_move_no_overwrite(self):
         self.papers.mkdir(parents=True)
         src, dst = self.papers / "@a.md", self.papers / "@b.md"

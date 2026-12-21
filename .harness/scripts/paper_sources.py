@@ -41,12 +41,22 @@ views:
       - in_collection
   - type: table
     name: Chưa đọc
+    order:
+      - file.name
+      - year
+      - title
+      - chapters
     filters:
       and:
         - read_status == "unread"
         - in_collection == true
   - type: table
     name: Đã rời collection
+    order:
+      - file.name
+      - year
+      - title
+      - read_status
     filters:
       and:
         - in_collection == false
@@ -109,10 +119,15 @@ def _check_safe(p: _Paths) -> None:
         for folder in (p.sources, p.literature):
             if not lab_gates.is_git_ignored(repo, folder, expect_dir=True):
                 raise SourcesError(f"Git chưa bỏ qua {folder.name}/; không ghi.")
-    vault = p.ws.parent.parent
+    _drive_clear(p.ws)
+
+
+def _drive_clear(ws: Path) -> None:
+    """Bản sao Drive ở gốc vault, trong `workspace/` hay trong workspace đều chặn ghi."""
+    vault = ws.parent.parent
     if any(paper_paths.root_copy(e.name) for e in vault.iterdir()) \
-            or any(paper_paths.DRIVE_COPY.search(e.name) for e in p.ws.parent.iterdir()) \
-            or paper_paths.drive_conflicts(p.ws):
+            or any(paper_paths.DRIVE_COPY.search(e.name) for e in ws.parent.iterdir()) \
+            or paper_paths.drive_conflicts(ws):
         raise SourcesError("Drive có bản sao trong vault hoặc workspace. Hãy xử lý xung đột trước khi ghi.")
 
 
@@ -146,7 +161,7 @@ def _guard_inputs(p: _Paths, collection: str, old: Snapshot | None, has_notes: b
                            "Dùng --rebind nếu muốn đổi collection.")
     if old is None and p.refs.exists() and not adopt_refs:
         raise SourcesError("Đã có sources/refs.bib từ cách xuất cũ. Dùng --adopt-refs để đồng ý thay tệp này.")
-    if p.index.exists() and _read(p.index).decode("utf-8", "replace").split("\n", 1)[0] != MARKER:
+    if p.index.exists() and _read(p.index).decode("utf-8-sig", "replace").splitlines()[:1] != [MARKER]:
         raise SourcesError("literature/SOURCES.md không do paper_ws.py sources sinh; không ghi đè.")
 
 
@@ -225,12 +240,13 @@ def _warnings(items: dict[str, SourceItem], left: dict[str, SourceItem], where: 
     out += [f"`@{item.citekey}` đã rời collection nhưng còn được trích; giữ trong refs.bib để biên dịch, sẽ không đạt G4"
             for item in left.values()]
     out += [f"Khóa lạ trong bản thảo `@{key}`: {', '.join(where[key])}" for key in unknown]
-    out += [f"Bỏ qua {count} mục loại {kind}" for kind, count in sorted(skipped.items())]
+    names = {"note": "ghi chú Zotero", "attachment": "tệp đính kèm", "deleted": "mục trong thùng rác"}
+    out += [f"Bỏ qua {count} {names.get(kind, kind)}" for kind, count in sorted(skipped.items())]
     return out
 
 
 def _cell(text: str) -> str:
-    return text.replace("|", "\\|").replace("\n", " ")
+    return " ".join(text.replace("|", "\\|").split())
 
 
 def _row(item: SourceItem, where: dict[str, list[str]]) -> str:
@@ -265,8 +281,13 @@ def _sync_id(snapshot: Snapshot, notes: dict[str, NoteFields], bib: bytes, index
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
 
-def _messages(p: _Paths, notes: list[NoteWrite], bib: bytes, sources_md: bytes, warnings: list[str]) -> list[str]:
+def _messages(p: _Paths, summary: str, notes: list[NoteWrite], snapshot: bytes, bib: bytes, sources_md: bytes,
+              warnings: list[str]) -> list[str]:
     out = []
+    if not p.snapshot.exists() or _read(p.snapshot) != snapshot:
+        out.append("Ghi sources/citekeys.json")
+    if not p.base.exists():
+        out.append("Tạo literature/papers.base")
     for w in notes:
         if w.src is None:
             out.append(f"Tạo ghi chú {w.dst.name}")
@@ -278,7 +299,15 @@ def _messages(p: _Paths, notes: list[NoteWrite], bib: bytes, sources_md: bytes, 
         out.append("Ghi sources/refs.bib")
     if not p.index.exists() or _read(p.index) != sources_md:
         out.append("Ghi literature/SOURCES.md")
-    return (out or ["Không có thay đổi."]) + [f"Cảnh báo: {w}" for w in warnings]
+    return [summary, *(out or ["Không có thay đổi."]), *(f"Cảnh báo: {w}" for w in warnings)]
+
+
+def _summary(tree: dict[str, SourceItem], notes: list[NoteWrite]) -> str:
+    chapters = {c for item in tree.values() for c in item.chapters}
+    new = sum(w.src is None for w in notes)
+    moved = sum(w.src is not None and w.src != w.dst for w in notes)
+    return (f"{len(tree)} bài trong cây, {len(chapters)} chương; {new} ghi chú mới, "
+            f"{len(notes) - new - moved} cập nhật, {moved} đổi tên.")
 
 
 def build_plan(ws: Path, *, today: str, fetch: sources_api.JsonFetcher | None = None,
@@ -335,8 +364,9 @@ def build_plan(ws: Path, *, today: str, fetch: sources_api.JsonFetcher | None = 
     sources_md = draft_md.replace(SYNC_SLOT.encode(), sync_id.encode())
     before = {name: (_read(path) if path.exists() else None)
               for name, path in (("snapshot", p.snapshot), ("refs", p.refs), ("index", p.index))}
-    return Plan(sync_id, dump_snapshot(replace(snapshot, sync_id=sync_id)), notes, bib, sources_md,
-                not p.base.exists(), _messages(p, notes, bib, sources_md, warnings), before)
+    plan_snapshot = dump_snapshot(replace(snapshot, sync_id=sync_id))
+    messages = _messages(p, _summary(tree.items, notes), notes, plan_snapshot, bib, sources_md, warnings)
+    return Plan(sync_id, plan_snapshot, notes, bib, sources_md, not p.base.exists(), messages, before)
 
 
 def move_no_overwrite(src: Path, dst: Path) -> None:
@@ -362,38 +392,37 @@ def move_no_overwrite(src: Path, dst: Path) -> None:
     os.unlink(src)
 
 
-def _expect(before: bytes | None) -> Callable[[Path], None]:
-    """Kiểm Drive và kiểm tệp đích vẫn đúng như lúc lập kế hoạch, gọi lại ngay trước khi thay."""
+def _expect(ws: Path, before: bytes | None) -> Callable[[Path], None]:
+    """Kiểm Drive mọi cấp và kiểm tệp đích vẫn đúng như lúc lập kế hoạch, gọi lại ngay trước khi thay."""
     def check(target: Path) -> None:
         paper_paths.check_drive(target)
+        _drive_clear(ws)
         now = _read(target) if target.exists() else None
         if now != before:
             raise SourcesError(f"{target.name} vừa thay đổi trong lúc đồng bộ; dừng, hãy chạy lại.")
     return check
 
 
-def _write_if_changed(path: Path, raw: bytes, before: bytes | None) -> None:
+def _write_if_changed(ws: Path, path: Path, raw: bytes, before: bytes | None) -> None:
     if before != raw:
-        paper_paths.write_atomic(path, raw, check=_expect(before))
+        paper_paths.write_atomic(path, raw, check=_expect(ws, before))
 
 
-def _apply_note(w: NoteWrite) -> None:
+def _apply_note(ws: Path, w: NoteWrite) -> None:
     if w.src is None:
-        paper_paths.write_atomic(w.dst, w.after, check=_expect(None))
+        paper_paths.write_atomic(w.dst, w.after, check=_expect(ws, None))
         return
-    _expect(w.before)(w.src)
+    _expect(ws, w.before)(w.src)
     if w.after != w.before:
-        paper_paths.write_atomic(w.src, w.after, check=_expect(w.before))
+        paper_paths.write_atomic(w.src, w.after, check=_expect(ws, w.before))
     if w.dst != w.src:
         move_no_overwrite(w.src, w.dst)
 
 
-def _create_base(path: Path) -> None:
-    try:  # boundary: io
-        with open(path, "xb") as handle:
-            handle.write(PAPERS_BASE.encode("utf-8"))
-    except FileExistsError as error:
-        raise SourcesError("literature/papers.base vừa xuất hiện; giữ nguyên tệp của PI.") from error
+def _create_base(ws: Path, path: Path) -> None:
+    if path.exists():
+        raise SourcesError("literature/papers.base vừa xuất hiện; giữ nguyên tệp của PI.")
+    paper_paths.write_atomic(path, PAPERS_BASE.encode("utf-8"), check=_expect(ws, None))
 
 
 def apply_plan(ws: Path, plan: Plan) -> None:
@@ -401,13 +430,13 @@ def apply_plan(ws: Path, plan: Plan) -> None:
     p = _paths(ws)
     _check_safe(p)
     p.papers.mkdir(parents=True, exist_ok=True)
-    _write_if_changed(p.snapshot, plan.snapshot, plan.before["snapshot"])
+    _write_if_changed(ws, p.snapshot, plan.snapshot, plan.before["snapshot"])
     for w in plan.notes:
-        _apply_note(w)
+        _apply_note(ws, w)
     if plan.create_base:
-        _create_base(p.base)
-    _write_if_changed(p.refs, plan.bib, plan.before["refs"])
-    _write_if_changed(p.index, plan.sources_md, plan.before["index"])
+        _create_base(ws, p.base)
+    _write_if_changed(ws, p.refs, plan.bib, plan.before["refs"])
+    _write_if_changed(ws, p.index, plan.sources_md, plan.before["index"])
 
 
 def sync(ws: Path, *, apply: bool = False, today: str | None = None, fetch: sources_api.JsonFetcher | None = None,

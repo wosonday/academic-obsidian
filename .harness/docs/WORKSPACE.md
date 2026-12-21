@@ -60,20 +60,20 @@ Với dự án có sẵn ngoài vault, đặt `project_root` trỏ đến thư m
 
 ## Nguồn và ghi chú bài báo
 
-Lệnh `python -B scripts/paper_ws.py sources <slug>` đọc cây collection Zotero của bài, kể cả collection con, qua API cục bộ chỉ đọc. Lệnh cần Better BibTeX để có citekey. Mặc định lệnh chỉ in kế hoạch. Thêm `--apply` để ghi.
+Lệnh `python3 -B scripts/paper_ws.py sources <slug>` đọc cây collection Zotero của bài, kể cả collection con, qua API cục bộ chỉ đọc. Lệnh cần Better BibTeX để có citekey. Mặc định lệnh chỉ in kế hoạch. Thêm `--apply` để ghi.
 
 | Tệp | Chủ sở hữu | Nội dung |
 |---|---|---|
-| `sources/refs.bib` | Lệnh | BibTeX của mọi bài trong cây, khóa là citekey Better BibTeX. |
+| `sources/refs.bib` | Lệnh | BibTeX của mọi bài trong cây, khóa là citekey Better BibTeX. Bài đã rời cây mà bản thảo còn trích vẫn được giữ để biên dịch, kèm cảnh báo không đạt G4. |
 | `sources/citekeys.json` | Lệnh | Ảnh chụp `item key → citekey`, ngày thấy lần đầu và `sync_id`. |
 | `literature/papers/@<citekey>.md` | PI, trừ khóa máy | Ghi chú đọc. Lệnh chỉ cập nhật khóa máy trong phần đầu tệp. Thân tệp, `read_status` và khóa PI tự thêm được giữ nguyên. |
 | `literature/SOURCES.md` | Lệnh | Bài theo chương, nơi trích trong `draft/` và `manuscript_path`, khóa lạ, bài retracted, DOI trùng. |
 | `literature/papers.base` | PI | Bảng Obsidian Bases. Lệnh chỉ tạo khi chưa có. |
 
-Ghi chú được nhận diện theo `zotero_key`, không theo tên tệp. Khi Better BibTeX đổi citekey của một bài đang được trích, lệnh dừng và liệt kê nơi trích.
+Ghi chú được nhận diện theo `zotero_key`, không theo tên tệp. Khi Better BibTeX đổi citekey của một bài đã có trong `citekeys.json`, lệnh dừng và liệt kê nơi bản thảo còn trích khóa cũ.
 
 - `--apply`: ghi theo thứ tự `citekeys.json`, ghi chú, `papers.base`, `refs.bib`, `SOURCES.md`.
-- `--accept-rekey ITEM ...`: chấp nhận citekey mới của các mục nêu tên rồi đổi tên ghi chú. Sửa trích dẫn trong bản thảo bằng tay.
+- `--accept-rekey ITEM ...`: `ITEM` là khóa mục Zotero 8 ký tự, không phải citekey. Chấp nhận citekey mới của các mục nêu tên rồi đổi tên ghi chú. Sửa trích dẫn trong bản thảo bằng tay.
 - `--rebind`: đổi sang `zotero_collection` mới. Ghi chú của collection cũ được giữ với `in_collection: false`.
 - `--adopt-refs`: thay `sources/refs.bib` do `export_bib` tạo trước đây.
 

@@ -88,6 +88,8 @@ def index_notes(papers: Path) -> NoteIndex:
             errors.append(f"{path.name}: phần đầu hỏng hoặc có khóa trùng ({duplicates or problems[0]})")
             continue
         key = fields.get("zotero_key")
+        if isinstance(key, int) and not isinstance(key, bool):
+            key = str(key)
         if isinstance(key, str) and key:
             by_item.setdefault(key, []).append(path)
         else:

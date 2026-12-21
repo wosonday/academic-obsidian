@@ -35,6 +35,12 @@ class SourcesDocsTests(unittest.TestCase):
             with self.subTest(code=code):
                 self.assertIn(code, text)
 
+    def test_fix_literature_named_in_notebook_rules(self):
+        self.assertIn("`draft/`, `lab/`, `literature/`", read("docs/ZOTERO-NOTEBOOK.md"))
+        for name in ("skills/nlm-cli/SKILL.md", "templates/workspace/PAPER.md"):
+            with self.subTest(name=name):
+                self.assertIn("ghi chú `literature/`", read(name))
+
 
 if __name__ == "__main__":
     unittest.main()

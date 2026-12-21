@@ -10,9 +10,11 @@ import paper_paths
 from sources_common import SourcesError
 
 _FENCE = re.compile(r"^\s*(```|~~~)")
-_INLINE_CODE = re.compile(r"`[^`\n]*`")
-_WIKI = re.compile(r"\[\[(?:[^\]|#\n]*/)?@([A-Za-z0-9_.+-]+)")
-_BARE = re.compile(r"(?<![A-Za-z0-9_\\])@([A-Za-z0-9_.+-]+)")
+_INLINE_CODE = re.compile(r"(`+)[^\n]*?\1")
+_COMMENT = re.compile(r"<!--.*?-->")
+_WIKI = re.compile(r"\[\[(?:[^\]|#\n]*/)?@([A-Za-z0-9_.+-]+?)(?:\.md)?(?=[\]|#])[^\]\n]*\]\]")
+# Bỏ `@` đứng sau chữ (kể cả chữ tiếng Việt), `\` hay `/` (email, URL, đường dẫn tới ghi chú).
+_BARE = re.compile(r"(?<![\w\\/])@([A-Za-z0-9_.+-]+)")
 _TAIL = ".+-"
 _SKIP_DIRS = ("literature", "sources")
 
@@ -41,7 +43,8 @@ def _masked_lines(text: str) -> list[str]:
             fenced = not fenced
             out.append("")
         else:
-            out.append("" if fenced else _INLINE_CODE.sub(lambda m: _blank(m.group()), line))
+            masked = _INLINE_CODE.sub(lambda m: _blank(m.group()), line)
+            out.append("" if fenced else _COMMENT.sub(lambda m: _blank(m.group()), masked))
     return out
 
 
@@ -60,7 +63,10 @@ def _allowed_roots(ws: Path, meta: dict) -> list[Path]:
     roots = [ws]
     project = meta.get("project_root")
     if isinstance(project, str) and project.strip():
-        roots.append(Path(paper_paths.local_path(project)))
+        root = Path(paper_paths.local_path(project))
+        if not root.is_absolute():
+            raise SourcesError(f"project_root phải là đường dẫn tuyệt đối: {project}")
+        roots.append(root)
     return roots
 
 

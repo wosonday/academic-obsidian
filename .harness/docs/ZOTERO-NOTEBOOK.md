@@ -16,7 +16,7 @@ Trong bảng trên, `unpublished` chỉ nội dung chưa công bố. Quyền dù
 - `lane: public` nghĩa là bài của workspace đã công bố. Vẫn áp dụng cùng danh sách tin cậy.
 - Nếu `lane` thiếu, sai giá trị, trùng khóa hoặc có dòng mơ hồ liên quan đến `lane`, trạng thái là `invalid`. Chặn mọi lệnh `nb` đến khi sửa metadata.
 
-Phiên đọc bản thảo hay ghi chú `literature/` không gọi trực tiếp Notebook. Chặn các đường dẫn thuộc `draft/`, `lab/`, `results_bundle`, `code_repo` và `project_root`. Kiểm [phân loại dữ liệu](DATA-BOUNDARIES.md) trước khi gọi dịch vụ. Nguồn cần DOI hợp lệ hoặc nhãn `verified-public` do PI gắn. Các nhãn `unpublished`, `draft`, `private`, `confidential`, `retracted` luôn chặn. Nguồn đã nạp mà bị chặn thì dừng truy vấn, báo PI.
+Phiên đọc bản thảo hay ghi chú `literature/` không gọi trực tiếp Notebook. Chặn các đường dẫn thuộc `draft/`, `lab/`, `literature/`, `results_bundle`, `code_repo` và `project_root`, cùng `sources/refs.bib`, `sources/citekeys.json` và `sources/sources-map.json`. Kiểm [phân loại dữ liệu](DATA-BOUNDARIES.md) trước khi gọi dịch vụ. Nguồn cần DOI hợp lệ hoặc nhãn `verified-public` do PI gắn. Các nhãn `unpublished`, `draft`, `private`, `confidential`, `retracted` luôn chặn. Nguồn đã nạp mà bị chặn thì dừng truy vấn, báo PI.
 
 Khung dự kiến mặc định chạy thử, chỉ ghi khi có `--apply`. Đối chiếu URL và ID trước khi nạp lại sau timeout. Không tự xóa nguồn. Xác minh mọi nhận định qua [bài gốc trong Zotero](ZOTERO-CITATIONS.md).
 

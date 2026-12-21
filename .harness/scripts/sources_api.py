@@ -86,8 +86,14 @@ def default_json_fetch(method: str, url: str, body: bytes | None = None) -> tupl
         with opener.open(request, timeout=FETCH_TIMEOUT) as response:
             raw, total = response.read(), response.headers.get("Total-Results")
         return json.loads(raw.decode("utf-8")), total
+    except urllib.error.HTTPError as error:
+        if method == "POST":
+            raise SourcesError(f"Better BibTeX chưa cài hoặc chưa bật trong Zotero (HTTP {error.code}). "
+                               "Cài Better BibTeX, khởi động lại Zotero rồi chạy lại.") from error
+        raise SourcesError(f"API cục bộ trả HTTP {error.code} cho {urllib.parse.urlsplit(url).path}.") from error
     except (urllib.error.URLError, OSError, TimeoutError) as error:
-        raise SourcesError(f"Zotero chưa chạy hoặc API cục bộ chưa bật ({error}).") from error
+        raise SourcesError(f"Zotero chưa chạy hoặc API cục bộ chưa bật ({error}). "
+                           "Khắc phục: mở Zotero và bật API cục bộ trong Settings -> Advanced.") from error
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
         raise SourcesError(f"API cục bộ trả dữ liệu không phải JSON: {error}") from error
 
@@ -200,7 +206,8 @@ def _object(fetch: JsonFetcher, collection: str) -> None:
 
 def _children(fetch: JsonFetcher, collection: str) -> list[tuple[str, str]]:
     rows = fetch_pages(f"{API}/collections/{collection}/collections", fetch)
-    named = [(str(r.get("key")), str((r.get("data") or {}).get("name") or "").replace("/", SLASH_SUB)) for r in rows]
+    named = [(str(r.get("key")), " ".join(CONTROL_RE.sub(" ", str((r.get("data") or {}).get("name") or ""))
+                                          .replace("/", SLASH_SUB).split())) for r in rows]
     counts: dict[str, int] = {}
     for _, name in named:
         counts[name] = counts.get(name, 0) + 1
@@ -251,7 +258,8 @@ def _rpc_citekeys(fetch: JsonFetcher, keys: list[str]) -> dict[str, str]:
     data, _ = fetch("POST", RPC, body)
     result = data.get("result") if isinstance(data, dict) else None
     if not isinstance(result, dict):
-        raise SourcesError("Chưa đọc được citekey: Zotero không có data.citationKey và Better BibTeX không trả lời.")
+        raise SourcesError("Chưa đọc được citekey: Zotero không có data.citationKey và Better BibTeX không trả lời. "
+                           "Cài Better BibTeX, khởi động lại Zotero rồi chạy lại.")
     return {k: v for k, v in result.items() if isinstance(v, str)}
 
 

@@ -176,6 +176,17 @@ count: 007
                 problems = paper_front.inspect_front(f"---\ntags:\n{line}\n---\n")[3]
                 self.assertTrue(problems)
         self.assertEqual(paper_front.inspect_front('---\ntags:\n  - "a: b"\n  - \'it\'\'s\'\n---\n')[3], [])
+    def test_fix_obsidian_plain_scalars_in_lists(self):
+        text = "---\nzotero_tags:\n  - doi:10.1000/x\n  - 1_Intro:A\n  - https://x.org\nread_status: unread\n---\n"
+        self.assertEqual(paper_front.inspect_front(text)[3], [])
+        self.assertEqual(parse_front(text)[0]["zotero_tags"], ["doi:10.1000/x", "1_Intro:A", "https://x.org"])
+        self.assertTrue(paper_front.inspect_front("---\ntags:\n  - lane: public\n---\n")[3])
+
+    def test_fix_chomped_block_scalar(self):
+        text = "---\nmy_note: |-\n  dòng 1\n  dòng 2\nread_status: unread\n---\n"
+        fields, _, _, problems = paper_front.inspect_front(text)
+        self.assertEqual((problems, fields["read_status"]), ([], "unread"))
+
 
 if __name__ == "__main__":
     unittest.main()

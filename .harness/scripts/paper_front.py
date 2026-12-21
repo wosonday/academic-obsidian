@@ -17,6 +17,10 @@ BAD_LINE_BREAK = re.compile(r"[\x0b\x0c\x1c-\x1e\x85\u2028\u2029]")
 LINE_BREAK = re.compile(r"[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]")
 VALID_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
 KEY = re.compile(r"(?P<indent>[ \t]*)(?P<key>[A-Za-z_][A-Za-z0-9_-]*):[ \t]*(?P<value>.*?)[ \t]*")
+# YAML chỉ coi `:` là dấu khóa khi theo sau là khoảng trắng hoặc hết dòng; `doi:10.1/x` là một giá trị.
+MAPPING_COLON = re.compile(r":(?:[ \t]|$)")
+# Khối chữ nhiều dòng, kể cả chỉ thị cắt dòng cuối Obsidian hay ghi (`|-`, `>+`).
+BLOCK_SCALAR = re.compile(r"[|>][+-]?")
 
 
 def _split_lines(text: str) -> list[str]:
@@ -167,7 +171,7 @@ def _indented_problem(line: str, block: str | None, top_keys: set[str]) -> tuple
         rest = stripped[2:].lstrip(" ")
         if rest.startswith("{"):
             return False, block
-        if _quoted_scalar(rest):
+        if _quoted_scalar(rest) or not MAPPING_COLON.search(rest):
             return True, "seq"
         rest_match = KEY.fullmatch(rest)
         if rest_match and (rest_match["key"].lower() == "lane" or rest_match["key"].lower() in top_keys):
@@ -216,7 +220,7 @@ def _problems(lines: list[str], end: int) -> list[str]:
             continue
         match = KEY.fullmatch(line)
         if match and not match["indent"]:
-            block = "scalar" if match["value"] in ("|", ">") else ("block" if match["value"] == "" else None)
+            block = "scalar" if BLOCK_SCALAR.fullmatch(match["value"]) else ("block" if match["value"] == "" else None)
             continue
         block = None
         problems.append(f"Dòng {index + 1} không đúng cú pháp: {line}")
@@ -291,7 +295,7 @@ def _replace_front(lines: list[str], end: int, updates: dict[str, FrontValue]) -
         if match and not match["indent"] and match["key"] in pending:
             key = match["key"]
             new_front.extend(_render(key, pending.pop(key)))
-            dropping = match["value"] in ("", "|", ">")
+            dropping = match["value"] == "" or BLOCK_SCALAR.fullmatch(match["value"]) is not None
         else:
             new_front.append(line)
     for key, value in pending.items():

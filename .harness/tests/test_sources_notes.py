@@ -63,6 +63,10 @@ class NoteTests(unittest.TestCase):
         self.assertTrue(any("@hong.md" in e for e in index.errors))
         self.assertTrue(any("@trung.md" in e for e in index.errors))
 
+    def test_fix_numeric_zotero_key(self):
+        (self.papers / "@so.md").write_text("---\nzotero_key: 23456789\n---\n", encoding="utf-8")
+        self.assertIn("23456789", index_notes(self.papers).by_item)
+
     def test_update_rejects_duplicate_machine_key(self):
         with self.assertRaises(SourcesError):
             update_note("---\ncitekey: a\ncitekey: b\n---\n", machine_fields(ITEM, True))

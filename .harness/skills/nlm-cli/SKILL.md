@@ -6,7 +6,7 @@ description: Kiểm nguồn, nạp bài đã công bố và truy vấn NotebookL
 
 # NotebookLM qua nlm
 
-Đọc [luật lab](../../rules/LAB-RULES.md), [ranh giới dữ liệu](../../docs/DATA-BOUNDARIES.md) và [chính sách nạp](../../docs/ZOTERO-NOTEBOOK.md). Chỉ bài đã công bố. Cấm bản thảo, kết quả, dữ liệu hạn chế và prompt chưa công bố, kể cả trong câu hỏi. Phiên đang đọc bản thảo không gọi trực tiếp dịch vụ.
+Đọc [luật lab](../../rules/LAB-RULES.md), [ranh giới dữ liệu](../../docs/DATA-BOUNDARIES.md) và [chính sách nạp](../../docs/ZOTERO-NOTEBOOK.md). Chỉ bài đã công bố. Cấm bản thảo, kết quả, dữ liệu hạn chế và prompt chưa công bố, kể cả trong câu hỏi. Phiên đang đọc bản thảo hay ghi chú `literature/` không gọi trực tiếp dịch vụ.
 
 ## Trước khi gọi
 

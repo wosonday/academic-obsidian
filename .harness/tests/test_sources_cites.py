@@ -12,7 +12,9 @@ from sources_common import SourcesError
 CASES = [("[@k]", ["k"]), ("@k", ["k"]), ("[-@k, p. 12]", ["k"]), ("xem @k.", ["k"]), ("@k, @k:", ["k", "k"]),
          ("(@k)", ["k"]), ("@a.b @a-b", ["a.b", "a-b"]), ("[@a; @b]", ["a", "b"]), ("[[@k]]", ["k"]),
          ("[[@k|nhãn]]", ["k"]), ("[[@k#mục]]", ["k"]), ("[[workspace/x/literature/papers/@k|n]]", ["k"]),
-         ("@ka", ["ka"]), ("a@k.org", []), ("\\@k", []), ("`@k`", []), ("```\n@k\n```", [])]
+         ("@ka", ["ka"]), ("a@k.org", []), ("\\@k", []), ("`@k`", []), ("```\n@k\n```", []),
+         ("[[papers/@k|@k]]", ["k"]), ("[[@k.md|x]]", ["k"]), ("``@k``", []), ("nguyễn@uni.edu.vn", []),
+         ("https://medium.com/@author", []), ("<!-- @old -->", []), ("[x](papers/@k.md)", [])]
 
 
 class CiteTests(unittest.TestCase):
@@ -47,6 +49,10 @@ class CiteTests(unittest.TestCase):
         with self.assertRaises(SourcesError):
             scan_files(self.ws, {"manuscript_path": str(self.root)})
 
+
+    def test_fix_relative_project_root_rejected(self):
+        with self.assertRaises(SourcesError):
+            scan_files(self.ws, {"manuscript_path": "../x.md", "project_root": ".."})
 
     def test_fix_manuscript_inside_literature_rejected(self):
         with self.assertRaises(SourcesError):

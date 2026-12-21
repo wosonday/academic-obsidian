@@ -3,6 +3,8 @@ import json
 import re
 import sys
 import unittest
+from unittest.mock import patch
+import urllib.error
 from urllib.parse import parse_qs, urlsplit
 
 from lab_fixture import ROOT
@@ -175,6 +177,21 @@ class ApiTests(unittest.TestCase):
                 ("GET", f"{BASE}/items?itemKey=ITEM0001&itemKey=ITEM0002", None)):
             with self.subTest(url=url, body=body), self.assertRaises(SourcesError):
                 default_json_fetch(method, url, body)
+
+    def test_fix_http_error_names_better_bibtex(self):
+        def http_404(request, timeout=None):
+            raise urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, None)
+
+        body = b'{"jsonrpc": "2.0", "method": "item.citationkey", "params": [[]], "id": 1}'
+        with patch("urllib.request.OpenerDirector.open", side_effect=http_404):
+            with self.assertRaisesRegex(SourcesError, "Better BibTeX"):
+                default_json_fetch("POST", "http://127.0.0.1:23119/better-bibtex/json-rpc", body)
+            with self.assertRaisesRegex(SourcesError, "HTTP 404"):
+                default_json_fetch("GET", f"{BASE}/collections/{ROOT_KEY}")
+
+    def test_fix_control_chars_in_collection_name(self):
+        fake = FakeZotero({"COLL0001": ("A\rB", ROOT_KEY)}, {"COLL0001": [raw("ITEM0001")]})
+        self.assertEqual(walk_tree(ROOT_KEY, fake).items["ITEM0001"].chapters, ("A B",))
 
     def test_read_items(self):
         fake = FakeZotero(library={"ITEM0001": raw("ITEM0001"), "ITEM0002": raw("ITEM0002", deleted=True)})
