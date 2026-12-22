@@ -213,3 +213,15 @@ Ngày 2026-12-21, nhánh `feat/workspace-sources`, theo đặc tả `docs/specs/
 - Hai vòng phản biện Codex + agy trên mã. Vòng 1: Codex 7 lỗi chặn (hoán đổi citekey, phục hồi sau ngắt, cửa sổ ghi đè chỉnh sửa của PI, liên kết từng tệp, bài rời cây đổi khóa, `sync_id` thiếu chỉ mục, danh tính mục API), agy 4 lỗi chặn (kiểm `lane` trong danh sách, Obsidian lưu lại thuộc tính, kiểm Drive mọi cấp, lỗi HTTP 404 của Better BibTeX báo nhầm). Vòng 2: cả hai cùng phát hiện một hồi quy mới ở kiểm `lane`, Codex thêm thời điểm chụp tệp đầu ra và cô lập test mạng. Mọi lỗi đã sửa có test đỏ trước, xanh sau; ba trường hợp giữ nguyên có lý do ghi trong sổ phiên.
 - Trên Windows và WSL (Python 3.12.3), `lint_harness.py` báo 0 lỗi. `unittest discover` chạy 464 ca, chỉ còn 4 lỗi sẵn có của việc Task 5 chưa commit (`test_nb.py`, `test_lint.py`).
 - Chạy thử chỉ đọc với Zotero thật: đọc được cây collection của workspace seminar, dừng đúng ở bước citekey với thông báo cài Better BibTeX, không tạo tệp nào. Còn chờ: PI cài Better BibTeX, thử sáu mục tiên quyết của đặc tả, chạy `--apply` cho workspace seminar.
+
+## Mẫu báo cáo đánh giá mô hình
+
+Ngày 2026-12-22. PI muốn báo cáo trực quan hơn, hình đơn giản và ít tốn token.
+
+- Thêm `templates/report-model/` dùng dữ liệu giả. `build_report.py` tính NSE, KGE, PBIAS, đỉnh lũ, Q95, vẽ bốn hình SVG và một bảng, điền số đã đánh dấu, ghi manifest. Agent chỉ viết lời.
+- Thêm cảnh báo `HTML008W` khi manifest khai `report_type: "model-evaluation"` mà thiếu một trong năm hình. Báo cáo cũ không khai thì không đổi. Luật cấm mã chạy `HTML002` giữ nguyên.
+- Bỏ nút chuyển giai đoạn đã dự tính, vì đặt hai giai đoạn cạnh nhau dễ so hơn.
+
+### Kiểm chứng
+
+- NSE, KGE, PBIAS khớp phép tính riêng bằng NumPy. agy đọc lại độc lập, chỉ ra trục thiếu nhãn, ngày vắng dòng bị nối liền, điểm đơn lẻ không hiện, lưu lượng 0 bị bỏ không báo. Đã sửa, có test. `test_report_model.py` có 10 ca, đạt trên Windows và WSL. Cả bộ 474 ca chỉ còn 4 lỗi sẵn có của việc chưa commit (`test_nb.py`, `test_lint.py`).

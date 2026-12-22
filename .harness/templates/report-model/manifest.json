@@ -1,0 +1,8 @@
+{
+  "report_type": "model-evaluation",
+  "script": "build_report.py",
+  "report_inputs": {
+    "data/series.csv": "e59a8e0a357b7c76227680f064a4a40a0e85cf3b27eb25d392f937ab074a4714",
+    "data/metrics.csv": "9fba8137e87c91c02cd74c3aaaa70cb3a74774278709c8657386241f4bc1c935"
+  }
+}

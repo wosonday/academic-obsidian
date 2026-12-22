@@ -20,6 +20,17 @@ Dùng mẫu `templates/report-sample/`. Điền đủ các phần theo ID gồm 
 
 Đánh dấu số như `<span data-src="data/m.csv" data-row="1" data-col="nse">0.73</span>`. Đường dẫn tính từ thư mục kết quả và phải nằm trong dự án. Dòng đầu sau tiêu đề là 1. So theo độ chính xác hiển thị, chấp nhận dấu trừ Unicode và dấu phẩy thập phân. Bỏ dấu phần trăm cuối mà không đổi thang đo. Trong `manifest.json`, ánh xạ từng nguồn sang SHA-256 dạng hex ở `report_inputs`, kể cả dữ liệu chỉ dùng vẽ hình.
 
+## Báo cáo đánh giá mô hình
+
+Khi so mô phỏng với quan trắc, chép `templates/report-model/` thay cho mẫu trên. Thay `data/series.csv` (cột `date`, `period`, `observed`, `simulated`, ngày dạng `2001-01-31` tăng dần, ô trống là thiếu số đo), sửa lời trong `report.html` rồi chạy `python3 -B build_report.py`. Script tự tính chỉ số, vẽ hình, điền số đã đánh dấu và ghi manifest, nên agent không viết mã hình.
+
+1. Ghi `"report_type": "model-evaluation"` trong manifest. Trang cần đủ năm hình đánh dấu `data-figure` gồm `hydrograph`, `residuals`, `scatter`, `flow-duration`, `metrics`. Thiếu thì có cảnh báo `HTML008W`.
+2. Tiêu đề trên mỗi hình là một kết luận ngắn. Đặt kết luận chung và điều chưa chắc ở đầu trang.
+3. Script không sửa lời. Đổi số liệu thì đọc lại mọi kết luận.
+4. Vẽ đơn giản, chỉ giữ nét mang thông tin. Không thêm cảnh nền hay trang trí.
+
+Khi giải thích cơ chế hoặc thuật toán, chủ động dựng trang từng bước bằng skill `visual-html`, không đợi được hỏi. Trang đó có mã chạy nên đặt ngoài gói kết quả và không thay `report.html`.
+
 ## Mã lỗi
 
 | Mã | Nguyên nhân |
@@ -32,5 +43,6 @@ Dùng mẫu `templates/report-sample/`. Điền đủ các phần theo ID gồm 
 | `HTML006` | Số đã đánh dấu sai hoặc tham chiếu CSV không hợp lệ |
 | `HTML006W` | Cảnh báo số thập phân chưa đánh dấu, chưa thể kiểm |
 | `HTML007` | Manifest sai, thiếu nguồn hoặc mã băm không khớp, kể cả CSV trong data/ |
+| `HTML008W` | Cảnh báo báo cáo đánh giá mô hình thiếu hình, hoặc `report_type` lạ |
 
 Chạy `python3 -B scripts/lab_check.py html <kết-quả> [--project <gốc>]` hoặc [kiểm cả lab](LAB-VAULT.md). Lỗi trả mã 1. Claude kiểm trước khi nhận bài của agy.

@@ -13,6 +13,9 @@ import re
 
 SECTIONS = ("question", "reading", "certainty", "disagreement", "literature", "concepts", "pi-questions")
 
+# Figures a model evaluation needs, marked as <figure data-figure="...">; metrics is a table, the others are drawn.
+MODEL_FIGURES = ("hydrograph", "residuals", "scatter", "flow-duration", "metrics")
+
 DRAWINGS = {"path", "rect", "circle", "line", "polyline", "polygon"}
 
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
@@ -77,6 +80,8 @@ class Page(HTMLParser):
         self.sections: dict[str, str] = {}
         self.figures: list[str] = []
         self.visuals: list[int | None] = []
+        self.kinds: dict[int, str] = {}
+        self.tables: set[int | None] = set()
         self.numbers: list[dict] = []
         self.bare: list[str] = []
 
@@ -89,7 +94,10 @@ class Page(HTMLParser):
         self.check_resources(tag, values)
         if tag == "figure":
             values["figure"] = len(self.figures)
+            self.kinds[values["figure"]] = values.get("data-figure", "")
             self.figures.append("")
+        if tag == "table":
+            self.tables.add(self.nearest("figure"))
         if "data-src" in values:
             values["number"] = len(self.numbers)
             self.numbers.append({**values, "text": ""})
@@ -253,6 +261,18 @@ def check_numbers(page: Page, result_dir: Path, project_root: Path, manifest: di
     return findings + check_inputs(result_dir, project_root, manifest.get("report_inputs", {}), sources)
 
 
+def check_model_figures(page: Page, manifest: dict | None) -> list[Finding]:
+    """HTML008W: a report declared as a model evaluation should show the five agreed views."""
+    report_type = (manifest or {}).get("report_type")
+    if report_type is None:
+        return []
+    if report_type != "model-evaluation":
+        return [Finding("HTML008W", "report_type is not 'model-evaluation', so no figure rule applies", warning=True)]
+    shown = {kind for index, kind in page.kinds.items() if index in (page.tables if kind == "metrics" else page.visuals)}
+    missing = [name for name in MODEL_FIGURES if name not in shown]
+    return [Finding("HTML008W", f"model evaluation without: {', '.join(missing)}", warning=True)] if missing else []
+
+
 def lint_html(result_dir: Path, project_root: Path) -> list[Finding]:
     report = result_dir / "report.html"
     if not report.is_file():
@@ -271,6 +291,7 @@ def lint_html(result_dir: Path, project_root: Path) -> list[Finding]:
     if any(figure is None or not page.figures[figure].strip() for figure in page.visuals):
         findings.append(Finding("HTML005", "a visual has no <figure> with a <figcaption> explaining how to read it"))
     findings += check_numbers(page, result_dir, project_root, manifest)
+    findings += check_model_figures(page, manifest)
     if page.bare:
         findings.append(Finding("HTML006W", f"numbers without a data source: {len(page.bare)}", warning=True))
     return findings
