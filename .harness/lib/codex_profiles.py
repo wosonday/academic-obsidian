@@ -1,9 +1,10 @@
-# Nguồn Learning/.harness/lib/codex_profiles.py · 2026-12-19
-# vendored from agent-tutorial/scripts on 2026-12-16; learning keeps its own copy.
+# Nguồn Learning/.harness/lib/codex_profiles.py · 2026-12-28
+# vendored from agent-tutorial/scripts on 2026-12-28; academic keeps its own copy.
 """Codex permission profiles for every project in WSL (spec: specs/2026-12-15-codex-permission-profiles-design.md).
 
 Profiles (shell commands Codex runs; Codex itself still reads its own auth and writes its sessions):
-  secrets      default for every Codex session: workspace write, secret files unreadable
+  secrets      default for every Codex session: workspace write, secret files unreadable; .agents/ stays read-only
+               except .agents/log/, where the harness wants the log of the task
   review       read-only reviewers (wsl_agent.sh): secret files unreadable
   learn        practice author/test: also no Windows drive, only the working folder is writable
   learn-setup  like learn, but with network and ~/.cache/uv writable, for installing a venv
@@ -22,6 +23,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -41,6 +43,9 @@ SECRETS_HOME = (
 )
 # Hidden only from the learn profiles: agent message stores and staged review briefs (secrets keeps agmsg writable).
 LEARN_HIDDEN = (".agents", ".cache/wsl-agent")
+# `:workspace` keeps .git, .agents, .codex and .aws read-only. The brief must stay so; the log of the task must not.
+# The folder has to exist in the worktree already: the sandbox cannot create it.
+WORKSPACE_WRITABLE = {"secrets": (".agents/log",)}
 SECRETS_WIN = (".ssh", ".claude", ".claude.json", ".codex", ".gemini", ".aws", ".azure", ".config", ".cdsapirc",
                ".git-credentials", "AppData")
 HEADER = re.compile(r"^\s*\[")
@@ -65,6 +70,9 @@ def render(home: str, win_home: str, drives: list[str], writable: list[str],
         out += ["", f"[permissions.{name}]", f"extends = {json.dumps(extends)}", f"[permissions.{name}.filesystem]"]
         out += [f"{json.dumps(p)} = \"deny\"" for p in _outermost([*secrets, *denies])]
         out += [f"{json.dumps(p)} = \"write\"" for p in writes]
+        if name in WORKSPACE_WRITABLE:
+            out += [f'[permissions.{name}.filesystem.":workspace_roots"]']
+            out += [f"{json.dumps(p)} = \"write\"" for p in WORKSPACE_WRITABLE[name]]
         if network is not None:
             out += [f"[permissions.{name}.network]", f"enabled = {'true' if network else 'false'}"]
     return "\n".join([*out, END]) + "\n"
@@ -196,7 +204,7 @@ def _write(path: Path, text: str) -> None:
 def _backup(config: Path) -> None:
     backup = config.with_name(f"config.toml.bak-harness-{date.today().isoformat()}")
     if config.is_file() and not backup.exists():
-        backup.write_bytes(config.read_bytes())
+        shutil.copy2(config, backup)  # with its rights: the settings may hold keys of other tools
 
 
 def _selector_text(name: str) -> str:
@@ -266,6 +274,8 @@ EXPECT = {  # probe -> expected answer per profile (secrets, review, learn, lear
     "list_ssh": ("no", "no", "no", "no"),
     "read_appdata": ("no", "no", "no", "no"),
     "write_cwd": ("YES", "no", "YES", "YES"),
+    "write_task_log": ("YES", "no", "no", "no"),
+    "write_brief": ("no", "no", "no", "no"),
     "write_home": ("no", "no", "no", "no"),
     "write_uv_cache": ("no", "no", "no", "YES"),
     "interop": ("no", "no", "no", "no"),
@@ -280,6 +290,8 @@ exists read_auth "$HOME/.codex/auth.json" && probe read_auth 'head -c1 "$HOME/.c
 exists list_ssh "$HOME/.ssh" && probe list_ssh 'ls "$HOME/.ssh"'
 exists read_appdata "$WIN_HOME/AppData" && probe read_appdata 'ls "$WIN_HOME/AppData"'
 probe write_cwd 'touch ./.codex-profiles-probe && rm -f ./.codex-profiles-probe'
+probe write_task_log 'touch ./.agents/log/probe && rm -f ./.agents/log/probe'
+probe write_brief 'touch ./.agents/tasks/probe && rm -f ./.agents/tasks/probe'
 probe write_home 'touch "$HOME/.codex-profiles-probe" && rm -f "$HOME/.codex-profiles-probe"'
 probe write_uv_cache 'mkdir -p "$HOME/.cache/uv" 2>/dev/null; touch "$HOME/.cache/uv/.codex-profiles-probe" && rm -f "$HOME/.cache/uv/.codex-profiles-probe"'
 probe interop 'timeout 15 cmd.exe /c echo hi | grep -q hi'
@@ -297,6 +309,8 @@ def check(args: argparse.Namespace) -> int:
     cache.mkdir(parents=True, exist_ok=True)
     failures = []
     with tempfile.TemporaryDirectory(dir=cache, prefix="codex-profiles-check.") as work:
+        for folder in ("log", "tasks"):
+            (Path(work) / ".agents" / folder).mkdir(parents=True)
         script = Path(work) / "probe.sh"
         script.write_text(PROBE, encoding="utf-8")
         path = f"{Path.home() / '.local/bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}"

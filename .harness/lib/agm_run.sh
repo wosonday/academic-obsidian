@@ -1,11 +1,12 @@
-# Nguồn Learning/.harness/lib/agm_run.sh · 2026-12-19
-# vendored from agent-tutorial/scripts on 2026-12-16; learning keeps its own copy.
+# Nguồn Learning/.harness/lib/agm_run.sh · 2026-12-28
+# vendored from agent-tutorial/scripts on 2026-12-28; academic keeps its own copy.
 # Optional `agm run` bookkeeping for headless agent calls made from WSL. Source this file.
 # Both functions do nothing unless AGM_TASK is set and agm.exe is reachable, so callers
 # behave exactly as before when no task is given.
 #   agm_start <tool> <model> <title> <workdir> [prompt-file]   sets AGM_RUN_ID
 #   agm_finish <exit-code>                                      closes AGM_RUN_ID
-# Env: AGM_TASK (task ID, e.g. feat-1 or learn-<slug>); AGM_EXE (default from PATH); AGM_TIMEOUT (seconds, default 15).
+# Env: AGM_TASK (task ID, e.g. feat-1 or learn-<slug>); AGM_EXE (default: agm.exe on PATH, where WSL adds the Windows
+# folders); AGM_TIMEOUT (seconds, default 15).
 
 AGM_EXE="${AGM_EXE:-$(command -v agm.exe || true)}"
 AGM_RUN_ID=""
