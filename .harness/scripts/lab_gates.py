@@ -8,9 +8,10 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import unicodedata
 
-from paper_paths import check_drive, is_link_like, resolve_inside, write_atomic
+from paper_paths import check_drive, is_link_like, is_unc, local_path, resolve_inside, write_atomic
 from lab_html import Finding, compare_number, lint_html, read_json, read_rows, read_text
 
 
@@ -147,11 +148,48 @@ def load_config(lab: Path) -> dict | None:
     config = read_json(lab / "lab.json")
     if config is None or "result_roots" not in config:
         return None
-    for key in ("result_roots", "code_roots", "exempt"):
+    for key in ("result_roots", "code_roots", "external_roots", "exempt"):
         values = config.get(key, [])
         if not isinstance(values, list) or not all(isinstance(item, str) for item in values):
             return None
     return config
+
+
+def external_roots_of(lab: Path) -> list[Path]:
+    """Trả danh sách thư mục ngoài được khai báo tường minh trong lab.json."""
+    config = load_config(lab)
+    if not config:
+        return []
+    roots: list[Path] = []
+    for raw in config.get("external_roots", []):
+        if not raw.strip() or "\x00" in raw or is_unc(raw):
+            continue
+        candidate = Path(local_path(raw))
+        if candidate.is_absolute() and not is_link_like(candidate) and candidate.is_dir():
+            roots.append(candidate.resolve())
+    return roots
+
+
+def _resolve_input(raw_item: str, project: Path, external_roots: list[Path]) -> tuple[Path, Path] | None:
+    if not raw_item or "\x00" in raw_item or is_unc(raw_item):
+        return None
+    candidate = Path(local_path(raw_item))
+    if candidate.is_absolute():
+        if is_link_like(candidate):
+            return None
+        resolved = candidate.resolve()
+        for root in external_roots:
+            if resolved.is_relative_to(root) and resolved.is_file():
+                rel = Path("external") / root.name / resolved.relative_to(root)
+                return resolved, rel
+        return None
+    try:  # boundary: io
+        resolved = resolve_inside(project, project / raw_item)
+    except ValueError:
+        return None
+    if _relative_parts_ci(resolved, project) is None or not resolved.is_file():
+        return None
+    return resolved, resolved.relative_to(project)
 
 
 def read_gate_kind(gate_dir: Path) -> str | None:
@@ -306,12 +344,16 @@ def check_table(path: Path, columns: list[str], code: str) -> tuple[list[dict], 
 
 def check_manuscript_numbers(gate_dir: Path, project: Path) -> list[Finding]:
     rows, findings = check_table(gate_dir / "numbers.csv", NUMBER_COLUMNS, "G402")
+    lab = gate_dir.parents[1] if len(gate_dir.parents) >= 2 and gate_dir.parent.name == "gates" else None
+    ext_roots = external_roots_of(lab) if lab is not None else []
+    proj_resolved = project.resolve()
     for row in rows:
-        path = (project / row["src"]).resolve()
-        if not path.is_relative_to(project.resolve()) or not path.is_file():
-            findings.append(Finding("G403", f"{row['manuscript_location']}: '{row['src']}' is not a file inside the project"))
+        src = row["src"]
+        matched = _resolve_input(src, proj_resolved, ext_roots)
+        if matched is None:
+            findings.append(Finding("G403", f"{row['manuscript_location']}: '{src}' is not a file inside the project"))
             continue
-        problem = compare_number(row["value"], path, row["row"], row["col"])
+        problem = compare_number(row["value"], matched[0], row["row"], row["col"])
         if problem:
             findings.append(Finding("G403", f"{row['manuscript_location']}: {problem}"))
     return findings
@@ -478,17 +520,19 @@ def _snapshot_files(lab: Path, gate: Path, agent: str) -> list[tuple[Path, Path]
         path = _lab_path(lab, gate / name)
         if path.is_file():
             files.append((path, Path("BRIEF.md" if name == "brief.md" else name)))
+    ext_roots = external_roots_of(lab)
     for item in list_inputs(read_text(gate / "brief.md")):
-        raw_target = project / item
-        try:  # boundary: io
-            path = resolve_inside(project, raw_target)
-        except ValueError as error:
-            raise LabError("input must stay inside the project") from error
-        if not path.is_file() or is_private_to_a_researcher(raw_target, lab) or is_private_to_a_researcher(path, lab):
+        if not Path(local_path(item)).is_absolute():
+            raw_target = project / item
+            if is_private_to_a_researcher(raw_target, lab):
+                raise LabError("input is not a shareable file inside the project")
+        matched = _resolve_input(item, project.resolve(), ext_roots)
+        if matched is None:
+            raise LabError("input must stay inside the project or configured external_roots")
+        path, rel = matched
+        if is_private_to_a_researcher(path, lab):
             raise LabError("input is not a shareable file inside the project")
-        if _relative_parts_ci(path, project) is None:
-            raise LabError("input must stay inside the project")
-        files.append((path, Path("inputs") / Path(*path.parts[len(project.parts):])))
+        files.append((path, Path("inputs") / rel))
     kind = read_gate_kind(gate)
     if kind and (kind != "G3" or not find_pi_reading_problem(gate)) and read_views(gate) == set(RESEARCHERS):
         other = next(name for name in RESEARCHERS if name != agent)
@@ -520,4 +564,11 @@ def snapshot(lab: Path, gate_id: str, agent: str, dest: Path) -> None:
         check_drive(dest)
         if dest.exists():
             dest.rmdir()
-        Path(staging).rename(dest)
+        for attempt in range(5):
+            try:  # boundary: io
+                Path(staging).rename(dest)
+                break
+            except PermissionError:
+                if os.name != "nt" or attempt == 4:
+                    raise
+                time.sleep(0.05)

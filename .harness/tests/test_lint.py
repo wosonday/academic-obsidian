@@ -202,6 +202,7 @@ class LintTests(unittest.TestCase):
     def test_single_model_table(self):
         self.assertFalse([i for i in self.issues if i.code == "PLINT001"])
         self.bad_file("scripts/config.py", "model = 'gpt-" + "9-test'\n", "PLINT001")
+        self.bad_file("scripts/config.py", "agent = 'deep-" + "research-demo'\n", "PLINT001")
 
     def test_model_outside_table_in_readme(self):
         self.bad_file("docs/README.md", "gemini-" + "9-demo-high\n", "PLINT001")

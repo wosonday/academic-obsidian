@@ -16,10 +16,11 @@ from lab_code import lint_python_file
 from lab_gates import policy_git
 
 MODEL_DOC = "docs/README.md"
-MODEL = re.compile(r"\b(?:gemini-\d|claude-(?:opus|sonnet|haiku|fable)-\d|gpt-\d)[\w.-]*\b", re.I)
+MODEL = re.compile(r"\b(?:gemini-\d|claude-(?:opus|sonnet|haiku|fable)-\d|gpt-\d|deep-research-)[\w.-]*\b", re.I)
 START, END = "<!-- harness:lab-models:start -->", "<!-- harness:lab-models:end -->"
 LAB_ROLES = {"pi": "user", "lab-head": "claude-code", "method-researcher": "codex",
-             "check-researcher": "agy", "deterministic-audit": "script/lab-check"}
+             "check-researcher": "agy", "lit-researcher": "gemini-api",
+             "deterministic-audit": "script/lab-check"}
 RESULT_OUTPUT = {"result-output": "html-required", "html-self-contained": "enforced",
                  "number-provenance": "enforced", "publish-online": "forbidden"}
 CONTRACTS = {
@@ -61,6 +62,9 @@ TEXT_CONTRACTS = {
         "Nguồn cần DOI hợp lệ hoặc nhãn `verified-public` do PI gắn.",
         "Các nhãn `unpublished`, `draft`, `private`, `confidential`, `retracted` luôn chặn.",
         "Chỉ bài đã công bố, ưu tiên DOI hoặc URL. PDF cần PI duyệt từng lần.",
+        "Danh sách nguồn tin cậy loại mục đã xóa, nhãn lạ và preprint chưa được PI gắn `verified-public` cho đúng mục.",
+        "Cầu `nlm` chỉ cho phép `login --check`, `notebook create`, `source add --url`, `source list` và `notebook query`.",
+        "Mỗi `query` luôn gọi `nlm source list` trước `nlm notebook query`.",
     ),
     "skills/nlm-cli/SKILL.md": (
         *LANE_RULES, SOURCES_RULE, "Cấm `nlm chat start`.", "Chỉ PI gắn `verified-public`.",
@@ -76,6 +80,8 @@ TEXT_CONTRACTS = {
 REQUIRED = {
     *CONTRACTS, *TEXT_CONTRACTS, "templates/workspace/WORKSPACE.md", MODEL_DOC, "ACADEMIC.md", "docs/GATES.md", "docs/LAB-VAULT.md",
     "docs/ARCHITECTURE.md",
+    "docs/EXPERIMENTS-CODE.md", "docs/REVISION.md", "docs/HYPERRESEARCH-OPTIONAL.md",
+    "docs/WORKFLOW.md",
     "skills/zotero-cli/SKILL.md", "skills/zotero-cli/reference.md",
 }
 # Chỉ giữ nguyên tiền tố nhật ký Task 0 đã xác minh. Các dòng nối thêm vẫn chịu mọi kiểm tra.
@@ -152,8 +158,8 @@ def check_content(name: str, text: str) -> list[Issue]:
                 if lines[index].startswith("|") and MODEL.search(lines[index]):
                     model_rows.add(index)
         names = [model for index in model_rows for model in MODEL.findall(lines[index])]
-        if len(model_rows) != 5 or len(names) != 5 or len(set(names)) != 5:
-            issues.append(Issue(name, 1, "PLINT001", "Cần một bảng gồm năm dòng model."))
+        if len(model_rows) != 7 or len(names) != 7 or len(set(names)) != 7:
+            issues.append(Issue(name, 1, "PLINT001", "Cần một bảng gồm bảy dòng model."))
     for index, line in enumerate(lines):
         if not name.startswith("tests/") and EXTERNAL_PATH.search(line):
             issues.append(Issue(name, index + 1, "PLINT003", "Phụ thuộc đường dẫn kho ngoài."))

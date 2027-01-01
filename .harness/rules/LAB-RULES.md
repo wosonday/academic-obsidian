@@ -10,6 +10,7 @@
 | `lab-head` | `claude-code` | Claude điều phối, giải thích, tổng hợp bất đồng, dựng HTML và ghi quyết định đã duyệt |
 | `method-researcher` | `codex` | Codex kiểm phương pháp, thống kê, mã, khả năng tái lập và số trong bản thảo |
 | `check-researcher` | `agy` | agy kiểm dữ liệu, bài gốc, Notebook, citekey và tính nhất quán |
+| `lit-researcher` | `gemini-api` | Tìm nguồn công khai sâu theo nhu cầu; chỉ nhận câu hỏi công khai, ngoài nhóm tin cậy dữ liệu nội bộ |
 | `deterministic-audit` | `script/lab-check` | `scripts/lab_check.py` kiểm hồ sơ, mã và HTML |
 <!-- harness:lab-roles:end -->
 
@@ -31,6 +32,19 @@ Trưởng lab không được tự làm lại phân tích, xóa hay làm mờ b�
 
 Cả nhóm bàn trên HTML, ghi `discussion.md` rồi PI mới duyệt. Chạy [kiểm cổng](../docs/GATES.md) đến khi hết lỗi. G1 và G3 còn cần dòng bắt đầu bằng `PI duyệt`. Chỉ ghi quyết định đã duyệt vào [hồ sơ lab](../docs/LAB-VAULT.md). Bàn giao qua đường dẫn và tóm tắt tối đa 300 từ.
 
+## Lộ trình bước và nhịp dừng 4 chặng
+
+Mỗi bài có thể giữ lộ trình tùy biến tại `WORKFLOW.md` (xem [hướng dẫn workflow](../docs/WORKFLOW.md)). `WORKFLOW.md` chỉ điều phối thứ tự bước vận hành; `lab/gates/` vẫn là nguồn chuẩn duy nhất cho kiểm định `G1–G5` và lệnh workflow không tự sửa `stage` trong `WORKSPACE.md`.
+
+Tại mỗi bước trên lộ trình, dừng lại trao đổi với PI qua bốn chặng (biên bản ở `lab/steps/<step_id>.md`, nối mạch giữa các buổi ở `lab/SESSION.md`):
+
+1. **Thiết kế trước khi code:** đề xuất cấu trúc hàm Python API, tham số và luồng xử lý để PI duyệt.
+2. **Viết code & kiểm chứng:** triển khai trọn vẹn từng bước, chạy kiểm tra và dẫn con trỏ tới `results/<task>/` cùng `lab/gates/<id>/`.
+3. **Báo cáo & biện luận:** trình `report.html` (`report-html` / `visual-html`), bàn sâu ý nghĩa khoa học, độ bất định, bất đồng và bảng đối chiếu 2 pha (tách chuẩn công khai khỏi kết quả nội bộ).
+4. **Quyết định & mảnh nháp:** ghi quyết định của PI và mảnh nháp có truy nguồn CSV/citekey; ghép khung vào `draft/` sau G3, khóa số sau G4, rà báo cáo cuối ở G5.
+
+Khi cần thay đổi lộ trình, dùng `paper workflow revise` kèm lý do và xác nhận của PI. Không sửa hoặc xóa bước đã `approved` hoặc `superseded` — dùng `supersede` để giữ nguyên dấu vết.
+
 ## Viết và bảo vệ dữ liệu
 
 <!-- harness:security-policy:start -->
@@ -47,3 +61,6 @@ Cả nhóm bàn trên HTML, ghi `discussion.md` rồi PI mới duyệt. Chạy [
 - Mọi thao tác xóa hoặc ghi đè tệp, mục Zotero, notebook hay nguồn cần PI đồng ý riêng. Agent chỉ báo, không tự xóa.
 - Gói kết quả (CSV, `manifest.json`, `report.html`) chỉ đọc, không sửa trong gói. Ghi mã gói cạnh hình và bảng. Đề xuất sửa từng đoạn trong `draft/`, giữ nguyên phần ngoài phạm vi. PI quyết câu chữ cuối cùng.
 - Mỗi hàm làm một việc. Chỉ bắt lỗi ở ranh giới có nhãn trên dòng `try:` theo [quy tắc mã](../docs/GATES.md). Logic tính toán để lỗi nổ sớm. Dùng dữ liệu giả khi kiểm thử và test không dùng `try/except`.
+- **Tối giản ở khâu sơ chế / chuẩn hóa / điền khuyết:** chỉ match tệp theo metadata có sẵn, trích xuất/điền ngày trống, ghi một **trace log** (CSV gọn liệt kê các điểm/ngày đã xử lý) và xuất CSV đầu ra. Không tự đẻ thêm QA hash (SHA-256 từng tệp), manifest phụ hay mô-đun kiểm toán thừa khi không có yêu cầu.
+- Tổ chức thư mục mã tường minh theo từng bước công việc (ví dụ `download_gcm/`, `bias_correct/`, `run_swat/`), ưu tiên gọi trực tiếp **Python API** thay vì bọc CLI/`subprocess`. Khi bước cần báo cáo HTML (phân tích, đánh giá mô hình, kiểm cổng), **luôn dùng trực tiếp skill `report-html`** (`report.py new/build/check`, dùng `visual-html` khi minh họa cơ chế) — không tự viết file/script phụ hay HTML/SVG thừa, và không tự đẻ gói HTML cho khâu sơ chế đơn giản nếu PI chưa yêu cầu.
+- **Vệ sinh đầu ra hai mức (kiểm bằng `RES001`–`RES006`):** Mức A (gói báo cáo `results/<task>/` hoặc chạy UI/CLI) giữ `manifest.json` đầy đủ, không file tạm hay file mồ côi trong `data/`; Mức B (gọi Python API xử lý dữ liệu điểm trong `data/processed/` và `data/raw/`) chỉ xuất CSV theo trạm, cấm file `.nc` trùng lặp, cấm file chẩn đoán phụ (`adj.nc`, `evaluation.csv`, `change_signal.csv`), cấm lặp `hist_eval` ở kịch bản tương lai, và cấm thư mục sinh config rác `configs/generated/`.

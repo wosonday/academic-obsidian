@@ -25,7 +25,15 @@ from lab_gates import (
     snapshot,
 )
 from lab_code import lint_code
+from lab_results import lint_results
 from paper_paths import local_path
+
+
+def _root_path(lab: Path, raw: str) -> tuple[Path, Path]:
+    candidate = Path(local_path(raw))
+    if candidate.is_absolute():
+        return candidate, candidate
+    return lab / raw, lab.parent
 
 
 def check_all(lab: Path) -> dict[str, list[Finding]]:
@@ -36,18 +44,20 @@ def check_all(lab: Path) -> dict[str, list[Finding]]:
     exempt = set(config.get("exempt", []))
     results: dict[str, list[Finding]] = {}
     for root in config["result_roots"]:
-        if not (lab / root).is_dir():
+        root_dir, html_base = _root_path(lab, root)
+        if not root_dir.is_dir():
             results.setdefault("lab.json", []).append(Finding("LAB001", f"result root '{root}' does not exist"))
             continue
-        for folder in sorted(path for path in (lab / root).iterdir() if path.is_dir()):
+        for folder in sorted(path for path in root_dir.iterdir() if path.is_dir() and not path.name.startswith(("_", "."))):
             name = f"{root}/{folder.name}"
             if name not in exempt:
-                results[name] = lint_html(folder, lab.parent)
+                results[name] = lint_html(folder, html_base)
     for root in config.get("code_roots", []):
-        if not (lab / root).is_dir():
+        code_dir, _ = _root_path(lab, root)
+        if not code_dir.is_dir():
             results.setdefault("lab.json", []).append(Finding("LAB001", f"code root '{root}' does not exist"))
             continue
-        for file, line, finding in lint_code(lab / root):
+        for file, line, finding in lint_code(code_dir):
             results.setdefault(f"{root}/{file}:{line}", []).append(finding)
     return results
 
@@ -87,6 +97,14 @@ def print_code_findings(results: list[tuple[str, int, Finding]]) -> int:
         print(f"{name}:{line}: {finding.code} {'warning: ' if finding.warning else ''}{finding.message}")
     errors = sum(not finding.warning for _, _, finding in results)
     print(f"lab_check code: {errors} errors, {len(results) - errors} warnings.")
+    return 1 if errors else 0
+
+
+def print_result_findings(results: list[tuple[str, Finding]]) -> int:
+    for name, finding in results:
+        print(f"{name}: {finding.code} {'warning: ' if finding.warning else ''}{finding.message}")
+    errors = sum(not finding.warning for _, finding in results)
+    print(f"lab_check results: {errors} errors, {len(results) - errors} warnings.")
     return 1 if errors else 0
 
 
@@ -146,6 +164,8 @@ def build_parser() -> argparse.ArgumentParser:
     shot.add_argument("dest", type=cli_path)
     code = commands.add_parser("code", help="lint research Python code (CODE001-CODE004)")
     code.add_argument("path", type=cli_path)
+    results_cmd = commands.add_parser("results", help="lint result hygiene (RES001-RES006)")
+    results_cmd.add_argument("path", type=cli_path)
     return parser
 
 
@@ -156,6 +176,8 @@ def main(argv: list[str] | None = None) -> int:
         return print_findings(lint_html(result_dir, args.project or result_dir))
     if args.command == "code":
         return print_code_findings(lint_code(args.path.resolve()))
+    if args.command == "results":
+        return print_result_findings(lint_results(args.path.resolve()))
     try:  # boundary: orchestration
         if args.command == "check":
             return print_results(check_all(args.lab.resolve()))

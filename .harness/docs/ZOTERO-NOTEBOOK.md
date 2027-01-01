@@ -20,7 +20,11 @@ Phiên đọc bản thảo hay ghi chú `literature/` không gọi trực tiếp
 
 Khung dự kiến mặc định chạy thử, chỉ ghi khi có `--apply`. Đối chiếu URL và ID trước khi nạp lại sau timeout. Không tự xóa nguồn. Xác minh mọi nhận định qua [bài gốc trong Zotero](ZOTERO-CITATIONS.md).
 
-Cổng Notebook, ánh xạ và kiểm sai lệch sẽ bổ sung ở Task 5.
+Cổng Notebook, ánh xạ và kiểm sai lệch nằm trong `scripts/paper_nb.py`.
+
+- Danh sách nguồn tin cậy loại mục đã xóa, nhãn lạ và preprint chưa được PI gắn `verified-public` cho đúng mục.
+- Cầu `nlm` chỉ cho phép `login --check`, `notebook create`, `source add --url`, `source list` và `notebook query`.
+- Mỗi `query` luôn gọi `nlm source list` trước `nlm notebook query`.
 
 ## Cầu Zotero (`paper_zotero.py`)
 
@@ -32,3 +36,10 @@ Mô-đun `scripts/paper_zotero.py` gọi `zotero-cli --json` qua hàm `run` tiê
 - **Preprint (`is_preprint`):** `Item` lưu `item_type` (từ `itemType`), và `is_preprint` nhận diện `itemType == "preprint"`, các tiền tố DOI kho preprint (`10.1101/`, `10.48550/`, `10.31223/`, `10.31234/`, `10.31219/`, `10.21203/`, `10.2139/`, `10.20944/`) cùng bài thảo luận Copernicus (`10.5194/<tạp-chí>-<4 số>-<số>`). Việc chặn preprint khi nạp Notebook thuộc cổng kiểm ở Task 5 (`paper_nb.py`), không chặn ở `paper_zotero.py`.
 - **Giới hạn tạo collection và chạy thử:** `create_collection` bắt buộc truyền từ khóa `allowed_names` (danh sách tên được PI cho phép) và gọi `find_collection` trước — nếu tên đã tồn tại sẽ trả khóa có sẵn thay vì tạo collection trùng. Gọi trực tiếp hàm Python trong `paper_zotero.py` sẽ ghi ngay; cơ chế mặc định `--dry-run` (chỉ ghi khi có `--apply`) đặt ở tầng CLI (Task 6).
 - **Lỗi Zotero chưa mở hoặc quyền ghi:** Khi Zotero chưa chạy hoặc lỗi kết nối, mở Zotero và bật API cục bộ trong `Settings -> Advanced`. Khi gặp lỗi chế độ chỉ đọc (`local-only mode`) hoặc không ghi được, mở Zotero, chạy `zotero-mcp authorize-local`, chọn `"Always Allow"`, rồi kiểm tra lại trạng thái bằng `zotero-mcp authorize-local --status`. Mọi thông điệp `ZoteroError` đều đi qua bộ lọc che khóa API/token (`_redact`) trước khi hiển thị.
+
+## Đối chiếu kết quả 2 pha (giữ cứng ranh giới `unpublished`)
+
+Không gửi số liệu, bảng CSV, tóm tắt kết quả hay câu hỏi chứa kết quả chưa công bố lên NotebookLM hoặc `gemini-api`. Thay vào đó, áp dụng quy trình 2 pha:
+
+1. **Pha 1 — Truy xuất chuẩn công khai (NotebookLM):** dùng `paper nb query` với câu hỏi công khai/tổng quát để rút *bảng chuẩn đối chiếu* từ các bài đã công bố (khoảng giá trị chỉ số, tham số mô hình, xu hướng, cơ chế giải thích kèm vị trí trích dẫn). Mọi nhận định phải đối chiếu lại bài gốc trong Zotero trước khi trích dẫn.
+2. **Pha 2 — Đối chiếu cục bộ (nhóm tin cậy):** đặt bảng chuẩn Pha 1 cạnh `results/<task>/data/*.csv` để PI cùng `lab-head`, `Codex` và `agy` trực tiếp so sánh, biện luận nguyên nhân tương đồng/khác biệt và ghi vào `lab/steps/<step_id>.md`, `report.html` và mảnh nháp cho `draft/`.

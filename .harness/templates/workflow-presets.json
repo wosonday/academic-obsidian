@@ -1,0 +1,181 @@
+{
+  "modeling-hydro-climate": {
+    "label": "Mô hình hóa thủy văn — khí hậu",
+    "description": "Khung gợi ý cho bài mô hình hóa dữ liệu khí tượng/GCM, hiệu chỉnh sai số, chạy mô hình thủy văn và kịch bản.",
+    "steps": [
+      {
+        "id": "problem-design",
+        "title": "Thiết kế bài toán và giả thuyết",
+        "gate": "G1",
+        "task_dir": "-",
+        "depends_on": []
+      },
+      {
+        "id": "lit-baseline",
+        "title": "Tổng hợp chuẩn đối chiếu từ tài liệu",
+        "gate": "-",
+        "task_dir": "-",
+        "depends_on": ["problem-design"]
+      },
+      {
+        "id": "data-qa",
+        "title": "Kiểm tra chất lượng dữ liệu quan trắc và GCM",
+        "gate": "G2",
+        "task_dir": "qa_data",
+        "depends_on": ["lit-baseline"]
+      },
+      {
+        "id": "bias-correction",
+        "title": "Hiệu chỉnh sai số và kiểm định thống kê",
+        "gate": "-",
+        "task_dir": "bias_correct",
+        "depends_on": ["data-qa"]
+      },
+      {
+        "id": "model-calibration",
+        "title": "Hiệu chỉnh và kiểm định mô hình",
+        "gate": "-",
+        "task_dir": "calibrate_model",
+        "depends_on": ["bias-correction"]
+      },
+      {
+        "id": "scenario-simulation",
+        "title": "Chạy kịch bản và trích xuất chỉ số",
+        "gate": "-",
+        "task_dir": "run_scenarios",
+        "depends_on": ["model-calibration"]
+      },
+      {
+        "id": "interpretation-comparison",
+        "title": "Diễn giải và đối chiếu 2 pha",
+        "gate": "G3",
+        "task_dir": "analysis",
+        "depends_on": ["scenario-simulation"]
+      },
+      {
+        "id": "manuscript-audit",
+        "title": "Đối chiếu số liệu và trích dẫn bản thảo",
+        "gate": "G4",
+        "task_dir": "-",
+        "depends_on": ["interpretation-comparison"]
+      },
+      {
+        "id": "final-report-package",
+        "title": "Hoàn thiện gói báo cáo và hình cuối",
+        "gate": "G5",
+        "task_dir": "-",
+        "depends_on": ["manuscript-audit"]
+      }
+    ]
+  },
+  "empirical-analysis": {
+    "label": "Phân tích dữ liệu thực nghiệm",
+    "description": "Khung gợi ý cho bài phân tích thống kê, so sánh nhóm và kiểm định độ nhạy từ bộ dữ liệu thực nghiệm.",
+    "steps": [
+      {
+        "id": "problem-design",
+        "title": "Thiết kế câu hỏi và phép kiểm",
+        "gate": "G1",
+        "task_dir": "-",
+        "depends_on": []
+      },
+      {
+        "id": "lit-baseline",
+        "title": "Tổng hợp chuẩn đối chiếu từ tài liệu",
+        "gate": "-",
+        "task_dir": "-",
+        "depends_on": ["problem-design"]
+      },
+      {
+        "id": "data-qa",
+        "title": "Kiểm tra chất lượng và làm sạch dữ liệu",
+        "gate": "G2",
+        "task_dir": "qa_data",
+        "depends_on": ["lit-baseline"]
+      },
+      {
+        "id": "statistical-analysis",
+        "title": "Phân tích thống kê và ước lượng hiệu ứng",
+        "gate": "-",
+        "task_dir": "stats_analysis",
+        "depends_on": ["data-qa"]
+      },
+      {
+        "id": "sensitivity-robustness",
+        "title": "Kiểm định độ nhạy và giả định",
+        "gate": "-",
+        "task_dir": "sensitivity",
+        "depends_on": ["statistical-analysis"]
+      },
+      {
+        "id": "interpretation-comparison",
+        "title": "Diễn giải và đối chiếu 2 pha",
+        "gate": "G3",
+        "task_dir": "analysis",
+        "depends_on": ["sensitivity-robustness"]
+      },
+      {
+        "id": "manuscript-audit",
+        "title": "Đối chiếu số liệu và trích dẫn bản thảo",
+        "gate": "G4",
+        "task_dir": "-",
+        "depends_on": ["interpretation-comparison"]
+      },
+      {
+        "id": "final-report-package",
+        "title": "Hoàn thiện gói báo cáo và hình cuối",
+        "gate": "G5",
+        "task_dir": "-",
+        "depends_on": ["manuscript-audit"]
+      }
+    ]
+  },
+  "systematic-review": {
+    "label": "Tổng quan hệ thống",
+    "description": "Khung gợi ý cho bài tổng quan tài liệu có giao thức sàng lọc, trích xuất bằng chứng và phản biện.",
+    "steps": [
+      {
+        "id": "scope-protocol",
+        "title": "Xác định phạm vi và giao thức tổng quan",
+        "gate": "G1",
+        "task_dir": "-",
+        "depends_on": []
+      },
+      {
+        "id": "search-screening",
+        "title": "Tìm kiếm và sàng lọc bài theo tiêu chí",
+        "gate": "G2",
+        "task_dir": "screening",
+        "depends_on": ["scope-protocol"]
+      },
+      {
+        "id": "evidence-extraction",
+        "title": "Trích xuất bảng chứng cứ chuẩn hóa",
+        "gate": "-",
+        "task_dir": "extraction",
+        "depends_on": ["search-screening"]
+      },
+      {
+        "id": "synthesis-critique",
+        "title": "Tổng hợp, phản biện và đối chiếu 2 pha",
+        "gate": "G3",
+        "task_dir": "synthesis",
+        "depends_on": ["evidence-extraction"]
+      },
+      {
+        "id": "citation-audit",
+        "title": "Kiểm tra trích dẫn, rút bài và tính nhất quán",
+        "gate": "G4",
+        "task_dir": "-",
+        "depends_on": ["synthesis-critique"]
+      },
+      {
+        "id": "final-report-package",
+        "title": "Hoàn thiện gói báo cáo và hình tổng hợp",
+        "gate": "G5",
+        "task_dir": "-",
+        "depends_on": ["citation-audit"]
+      }
+    ]
+  }
+}

@@ -142,7 +142,7 @@ zotero_collection: "00123456"
 | `paper_id` | Bắt buộc | Slug trùng tên thư mục của bài. |
 | `title` | Bắt buộc | Tên bài, chuỗi có nội dung. |
 | `lane` | Bắt buộc | Mặc định `unpublished`. Giá trị còn lại là `public`. |
-| `stage` | Bắt buộc | Bắt đầu ở `idea`, sau đó dùng `G1`, `G2`, `G3`, `G4`, `submitted` hoặc `revision`. |
+| `stage` | Bắt buộc | Bắt đầu ở `idea`, sau đó dùng `explore`, `G1`, `G2`, `G3`, `G4`, `submitted` hoặc `revision`. |
 | `next_action` | Bắt buộc | Chuỗi có nội dung mô tả việc cần làm tiếp theo. |
 | `zotero_collection` | Bắt buộc | Khóa gồm 8 ký tự A–Z hoặc 0–9. Khi chưa có khóa, ghi `""`. |
 | `project_root` | Tùy chọn | Đường dẫn tuyệt đối Windows hoặc POSIX tới thư mục dự án hiện có. |
@@ -155,6 +155,7 @@ zotero_collection: "00123456"
 | `manuscript_path` | Tùy chọn | Đường dẫn tới bản thảo chính. |
 | `code_repo` | Tùy chọn | Vị trí kho mã. |
 | `results_bundle` | Tùy chọn | Vị trí gói kết quả chỉ đọc. |
+| `selected_results` | Tùy chọn | Danh sách `exp-id` PI đã chọn đưa vào G3/G4 và bản thảo (cầu nối `paper project select`). |
 
 ### Quyền dùng Notebook
 
@@ -203,3 +204,4 @@ Lệnh `check` im lặng khi không có phát hiện. Lệnh in từng phát hi�
 | `WS014` | `sources/citekeys.json` hỏng. | Khôi phục tệp từ bản sao lưu rồi chạy lại `paper_ws.py sources`. |
 | `WS015` | `citekeys.json` gắn với collection khác `zotero_collection`. | Sửa `zotero_collection` hoặc chạy `paper_ws.py sources <slug> --rebind --apply`. |
 | `WS016` | `sync_id` của `literature/SOURCES.md` lệch `citekeys.json`, thường do lần ghi bị ngắt. | Chạy lại `paper_ws.py sources <slug> --apply`. |
+| `WS017` | `selected_results` không phải danh sách mã thí nghiệm hợp lệ. | Ghi danh sách chuỗi ngắn, không chứa `/`, `\`, `..` hay ký tự điều khiển. |

@@ -16,7 +16,7 @@ import sources_keys
 from sources_common import MARKER, SourcesError
 
 REQUIRED = ("paper_id", "title", "lane", "stage", "next_action", "zotero_collection")
-STAGES = ("idea", "G1", "G2", "G3", "G4", "submitted", "revision")
+STAGES = ("idea", "explore", "G1", "G2", "G3", "G4", "submitted", "revision")
 LANES = ("unpublished", "public")
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates" / "workspace"
 
@@ -82,11 +82,15 @@ def _valid_project(value: object) -> bool:
 
 
 def lab_dir(ws: Path, meta: dict) -> Path:
-    if "project_root" not in meta:
-        lab = ws / "lab"
-        if paper_paths.is_link_like(ws) or paper_paths.is_link_like(lab):
+    local_lab = ws / "lab"
+    if local_lab.exists() or paper_paths.is_link_like(local_lab):
+        if paper_paths.is_link_like(ws) or paper_paths.is_link_like(local_lab):
             raise ValueError("Thư mục lab không được là liên kết.")
-        return paper_paths.resolve_inside(ws, lab)
+        return paper_paths.resolve_inside(ws, local_lab)
+    if "project_root" not in meta:
+        if paper_paths.is_link_like(ws):
+            raise ValueError("Thư mục lab không được là liên kết.")
+        return paper_paths.resolve_inside(ws, local_lab)
     project = meta["project_root"]
     if (not isinstance(project, str) or not project.strip() or "\x00" in project
             or paper_paths.is_unc(project)):
@@ -152,8 +156,24 @@ def workspace_issues(ws: Path, meta: dict, strict: bool = False) -> list[str]:
     for key in getattr(meta, "duplicates", ()):
         issues.append(f"WS011 Khóa trùng trong frontmatter: {key}.")
     issues.extend(f"WS013 {problem}" for problem in getattr(meta, "problems", ()))
+    issues.extend(_selected_results_issues(meta))
     issues.extend(_sources_issues(ws, collection))
     return issues
+
+
+def _valid_exp_id(item: object) -> bool:
+    return (isinstance(item, str) and bool(item.strip()) and item == item.strip()
+            and "/" not in item and "\\" not in item and ".." not in item
+            and not re.search(r"[\x00-\x1f\x7f]", item))
+
+
+def _selected_results_issues(meta: dict) -> list[str]:
+    if "selected_results" not in meta:
+        return []
+    values = meta["selected_results"]
+    if not isinstance(values, list) or not all(_valid_exp_id(v) for v in values):
+        return ["WS017 selected_results phải là danh sách mã thí nghiệm hợp lệ."]
+    return []
 
 
 def _sync_id_of(index: Path) -> str | None:

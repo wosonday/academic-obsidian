@@ -225,3 +225,31 @@ Ngày 2026-12-22. PI muốn báo cáo trực quan hơn, hình đơn giản và �
 ### Kiểm chứng
 
 - NSE, KGE, PBIAS khớp phép tính riêng bằng NumPy. agy đọc lại độc lập, chỉ ra trục thiếu nhãn, ngày vắng dòng bị nối liền, điểm đơn lẻ không hiện, lưu lượng 0 bị bỏ không báo. Đã sửa, có test. `test_report_model.py` có 10 ca, đạt trên Windows và WSL. Cả bộ 474 ca chỉ còn 4 lỗi sẵn có của việc chưa commit (`test_nb.py`, `test_lint.py`).
+
+## Hoàn thiện lõi và cầu nối Project (Phương án 1)
+
+Ngày 2026-12-31, triển khai theo đặc tả `docs/specs/2026-12-31-obsidian-research-hub-design.md`.
+
+- **Pha 1 (lõi):** hoàn thiện `scripts/paper_nb.py` (cổng hai lớp `unpublished`, chặn URL/IP nội bộ/cloud cá nhân, chống trùng URL sau timeout, allowlist 5 lệnh `nlm`, che bí mật trước khi cắt lỗi); đồng bộ 3 điều khoản bảo vệ trong `docs/ZOTERO-NOTEBOOK.md` và `scripts/lint_harness.py`; bổ sung thử lại ngắn trên Windows khi đổi tên thư mục tạm trong `lab_gates.py`. Thêm CLI thống nhất `scripts/paper.py`, `bin/paper`, `bin/paper.ps1`, `scripts/paper_sync.py`, skill `skills/paper-workspace/SKILL.md`, hướng dẫn `HUONG-DAN.md` ở gốc vault và `tests/test_cli.py`.
+- **Pha 2 (cầu nối Project Cách 1):** mở rộng `paper_ws.py` thêm giai đoạn `explore`, trường `selected_results` (`WS017`) và ưu tiên `lab/` tại workspace Obsidian (giữ tương thích dự án cũ có `project_root/lab/`); mở rộng `lab_gates.py` và `lab_check.py` hỗ trợ `external_roots` khai báo tường minh trong `lab.json`; thêm `scripts/paper_project.py` (`init`, `attach`, `select`), mẫu `templates/project/` và `tests/test_project.py`.
+- **Pha 3 (tài liệu gọn):** thêm `docs/EXPERIMENTS-CODE.md`, `docs/REVISION.md`, `docs/HYPERRESEARCH-OPTIONAL.md`; cập nhật `docs/README.md`, `docs/WORKSPACE.md`, `ACADEMIC.md` và `docs/ARCHITECTURE.md`. Bốn skill vẽ hình chuyên ngành (kèm preset tạp chí Springer) đặt ở cấp máy để giữ `.harness` nhẹ.
+- **Đồng bộ script lint & test:** bổ sung mẫu `templates/project/check_project.py` và `templates/project/test_smoke.py`; `paper project init/attach/sync/check` tự đồng bộ `scripts/check_project.py`, tạo `test_smoke.py` khi chưa có test, thêm `results/` vào `.gitignore` (không ghi đè tệp viết tay); bổ sung `paper sync --projects` và `paper test`.
+
+## Lộ trình bước (`WORKFLOW.md`), nhịp 4 chặng và nhật ký phiên — Đợt 1
+
+Ngày 2027-01-01, triển khai theo đặc tả `docs/specs/2027-01-01-workflow-research-partner-design.md` đã chốt với PI.
+
+- Thêm `templates/workflow-presets.json` (3 preset: `modeling-hydro-climate`, `empirical-analysis`, `systematic-review`) và `templates/step-note.md` (biên bản 4 chặng).
+- Thêm `scripts/paper_workflow.py` và nối vào `scripts/paper.py` qua `paper workflow <presets|init|show|step|set|revise>` và `paper session`.
+- Cập nhật `scripts/paper_sync.py`, `scripts/paper_project.py` và `templates/project/PROJECT-AGENTS.md` để hiển thị bước workflow hiện tại mà không tự sửa `stage` hay thay thế `G1–G5`.
+- Thêm `docs/WORKFLOW.md`, cập nhật `rules/LAB-RULES.md`, `docs/README.md`, `docs/LAB-VAULT.md`, `docs/ARCHITECTURE.md`, `HUONG-DAN.md`, đăng ký `docs/WORKFLOW.md` trong `scripts/lint_harness.py` và thêm `tests/test_workflow.py`.
+- Để dành Đợt 2 (vai `lit-researcher` tìm nguồn công khai qua `gemini-api`, quy trình đối chiếu 2 pha và cập nhật bảng model) chờ PI duyệt sau khi nghiệm thu Đợt 1.
+
+## Sửa đường dẫn WSL trong `check_project.py` và hoàn tất Đợt 2 (`lit-researcher`)
+
+Ngày 2027-01-01, sau khi PI duyệt Đợt 1 và yêu cầu khắc phục lỗi WSL cùng triển khai Đợt 2.
+
+- Sửa `templates/project/check_project.py` tự chuyển đường dẫn ổ Windows sang dạng WSL khi chạy trên POSIX (`_local_path`), xử lý dứt điểm 2 lỗi `test_project.py` trong WSL.
+- Thêm vai `lit-researcher` (`gemini-api`, ngoài nhóm tin cậy nội bộ) vào `rules/LAB-RULES.md`, `scripts/lint_harness.py` (`LAB_ROLES`), cập nhật bảng model duy nhất trong `docs/README.md` (7 dòng) và mở rộng `PLINT001` kiểm cả tác nhân nghiên cứu sâu.
+- Thêm `scripts/paper_research.py` (đóng mặc định, chỉ nhận câu hỏi công khai ngắn, cấm tệp/stdin/đường dẫn nội bộ, sổ hạn mức ngày `lab/gemini-usage.md`, xuất ứng viên `sources/scout-<topic>.md` không tự nạp Zotero/NotebookLM), nối vào `scripts/paper.py` qua `paper research`.
+- Cập nhật `docs/ZOTERO-NOTEBOOK.md` (quy trình đối chiếu 2 pha), `docs/HYPERRESEARCH-OPTIONAL.md`, `docs/DATA-BOUNDARIES.md`, `docs/LAB-VAULT.md`, `docs/ARCHITECTURE.md`, `HUONG-DAN.md` và thêm `tests/test_research.py`.

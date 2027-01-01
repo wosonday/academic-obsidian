@@ -1,0 +1,3 @@
+#!/bin/bash
+# paper: CLI thống nhất của vault Academic (WSL / Linux).
+exec python3 -B "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../scripts/paper.py" "$@"

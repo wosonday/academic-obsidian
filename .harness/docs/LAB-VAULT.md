@@ -10,6 +10,10 @@ Mỗi dự án có một thư mục `lab/` dùng chung. Thư mục này có th�
 | `notes/codex/`, `notes/agy/` | Chủ thư mục ghi bản riêng |
 | `reports/<id>/` | Claude lưu báo cáo cuối kèm HTML |
 | `learning/` | Claude và PI ghi điều đã học và chỗ còn vướng |
+| `steps/` | Biên bản 4 chặng của từng bước trong `WORKFLOW.md` |
+| `research/` | Siêu dữ liệu provenance cho các lượt `paper research scout` |
+| `gemini-usage.md` | Sổ kiểm toán và hạn mức ngày cho `lit-researcher` (`gemini-api`) |
+| `SESSION.md` | Nhật ký theo phiên (tối đa 15 phiên gần nhất) để nối mạch thảo luận |
 | `HANDOFF.md` | Claude ghi việc dở dang, tối đa 30 dòng |
 | `lab.json` | Cấu hình kiểm tra kết quả và mã |
 
