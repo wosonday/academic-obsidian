@@ -50,3 +50,11 @@ Set-Location .harness
 python -B scripts/lint_harness.py
 python -B -m unittest discover -s tests
 ```
+
+## Rebuild the figure
+
+Edit [`page.html`](.github/visuals/paper-gates/page.html), then run this from the repository root to recreate the light and dark SVG and GIF files. It needs Chrome or Edge, Node 22 or later, and Pillow (`python -m pip install pillow`).
+
+```bash
+python .github/visuals/export_readme.py .github/visuals/paper-gates/page.html .github/images/paper-gates
+```
