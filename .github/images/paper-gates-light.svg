@@ -1,0 +1,84 @@
+<svg id="figure" viewBox="0 0 960 400" role="img" aria-label="Horizontal path from Idea through G1 Design, G2 Data, G3 Interpretation, and G4 Verification to Submit, with G5 Explanation spanning underneath G1 to G4." xmlns="http://www.w3.org/2000/svg" font-family="'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">
+        <g fill="rgb(0, 0, 0)" stroke-width="1">
+        <rect x="16" y="136" width="56" height="48" rx="10" fill="rgb(255, 255, 255)" stroke="rgb(25, 25, 25)" stroke-width="1.8"/>
+        <text x="44" y="166" fill="rgb(25, 25, 25)" stroke-width="1" font-size="16" font-weight="700" text-anchor="middle">Idea</text>
+      </g>
+        <g fill="rgb(0, 0, 0)" stroke-width="1">
+        <line x1="72" y1="160" x2="81" y2="160" fill="none" stroke="rgb(37, 125, 224)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M79 155 L88 160 L79 165 Z" fill="rgb(37, 125, 224)" stroke-width="1"/>
+      </g><g fill="rgb(0, 0, 0)" stroke-width="1">
+        <line x1="268" y1="160" x2="277" y2="160" fill="none" stroke="rgb(37, 125, 224)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M275 155 L284 160 L275 165 Z" fill="rgb(37, 125, 224)" stroke-width="1"/>
+      </g><g fill="rgb(0, 0, 0)" stroke-width="1">
+        <line x1="464" y1="160" x2="473" y2="160" fill="none" stroke="rgb(37, 125, 224)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M471 155 L480 160 L471 165 Z" fill="rgb(37, 125, 224)" stroke-width="1"/>
+      </g><g fill="rgb(0, 0, 0)" stroke-width="1">
+        <line x1="660" y1="160" x2="669" y2="160" fill="none" stroke="rgb(37, 125, 224)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M667 155 L676 160 L667 165 Z" fill="rgb(37, 125, 224)" stroke-width="1"/>
+      </g><g fill="rgb(0, 0, 0)" stroke-width="1">
+        <line x1="856" y1="160" x2="865" y2="160" fill="none" stroke="rgb(37, 125, 224)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M863 155 L872 160 L863 165 Z" fill="rgb(37, 125, 224)" stroke-width="1"/>
+      </g>
+        <g fill="rgb(0, 0, 0)" stroke-width="1">
+        <rect x="88" y="56" width="180" height="208" rx="10" fill="rgb(255, 255, 255)" stroke="rgb(25, 25, 25)" stroke-width="1.5"/>
+        <path d="M98 56 H258 Q268 56 268 66 V90 H88 V66 Q88 56 98 56 Z" fill="rgb(37, 125, 224)" fill-opacity="0.1" stroke-width="1"/>
+        <line x1="88" y1="90" x2="268" y2="90" fill="rgb(0, 0, 0)" stroke="rgb(223, 226, 230)" stroke-width="1"/>
+        <text x="178" y="79" fill="rgb(25, 25, 25)" stroke-width="1" font-size="16" font-weight="700" text-anchor="middle">G1 Design</text>
+        <text x="178" y="112" fill="rgb(25, 25, 25)" stroke-width="1" font-size="15" font-weight="400" text-anchor="middle">Before experiments</text><text x="178" y="134" fill="rgb(25, 25, 25)" stroke-width="1" font-size="15" font-weight="400" text-anchor="middle">9 design sections</text>
+        
+        <rect x="98" y="146" width="160" height="28" rx="6" fill="rgb(15, 139, 109)" fill-opacity="0.12" stroke="rgb(15, 139, 109)" stroke-width="1.5"/>
+        <text x="178" y="165" fill="rgb(15, 139, 109)" stroke-width="1" font-size="15" font-weight="600" text-anchor="middle">Codex + agy reviews</text>
+        <text x="178" y="198" fill="rgb(25, 25, 25)" stroke-width="1" font-size="15" font-weight="400" text-anchor="middle">then cross-review</text>
+        <rect x="98" y="218" width="160" height="32" rx="6" fill="rgb(217, 95, 2)" fill-opacity="0.12" stroke="rgb(217, 95, 2)" stroke-width="1.5"/>
+        <text x="178" y="237" fill="rgb(217, 95, 2)" stroke-width="1" font-size="15" font-weight="700" text-anchor="middle">PI approval</text>
+        <line x1="122" y1="244" x2="234" y2="244" fill="rgb(0, 0, 0)" stroke="rgb(217, 95, 2)" stroke-width="1.2" stroke-dasharray="3, 2"/>
+      
+      </g><g fill="rgb(0, 0, 0)" stroke-width="1">
+        <rect x="284" y="56" width="180" height="208" rx="10" fill="rgb(255, 255, 255)" stroke="rgb(25, 25, 25)" stroke-width="1.5"/>
+        <path d="M294 56 H454 Q464 56 464 66 V90 H284 V66 Q284 56 294 56 Z" fill="rgb(37, 125, 224)" fill-opacity="0.1" stroke-width="1"/>
+        <line x1="284" y1="90" x2="464" y2="90" fill="rgb(0, 0, 0)" stroke="rgb(223, 226, 230)" stroke-width="1"/>
+        <text x="374" y="79" fill="rgb(25, 25, 25)" stroke-width="1" font-size="16" font-weight="700" text-anchor="middle">G2 Data</text>
+        <text x="374" y="112" fill="rgb(25, 25, 25)" stroke-width="1" font-size="15" font-weight="400" text-anchor="middle">7 QA checks by code,</text><text x="374" y="134" fill="rgb(25, 25, 25)" stroke-width="1" font-size="15" font-weight="400" text-anchor="middle">e.g. units, leakage</text><text x="374" y="156" fill="rgb(25, 25, 25)" stroke-width="1" font-size="15" font-weight="400" text-anchor="middle">PI reviews exceptions</text>
+        
+      </g><g fill="rgb(0, 0, 0)" stroke-width="1">
+        <rect x="480" y="56" width="180" height="208" rx="10" fill="rgb(255, 255, 255)" stroke="rgb(25, 25, 25)" stroke-width="1.5"/>
+        <path d="M490 56 H650 Q660 56 660 66 V90 H480 V66 Q480 56 490 56 Z" fill="rgb(37, 125, 224)" fill-opacity="0.1" stroke-width="1"/>
+        <line x1="480" y1="90" x2="660" y2="90" fill="rgb(0, 0, 0)" stroke="rgb(223, 226, 230)" stroke-width="1"/>
+        <text x="570" y="79" fill="rgb(25, 25, 25)" stroke-width="1" font-size="16" font-weight="700" text-anchor="middle">G3 Interpretation</text>
+        <text x="570" y="112" fill="rgb(25, 25, 25)" stroke-width="1" font-size="15" font-weight="400" text-anchor="middle">PI writes own reading</text><text x="570" y="134" fill="rgb(25, 25, 25)" stroke-width="1" font-size="15" font-weight="400" text-anchor="middle">before opening reviews</text>
+        
+        <rect x="490" y="146" width="160" height="28" rx="6" fill="rgb(15, 139, 109)" fill-opacity="0.12" stroke="rgb(15, 139, 109)" stroke-width="1.5"/>
+        <text x="570" y="165" fill="rgb(15, 139, 109)" stroke-width="1" font-size="15" font-weight="600" text-anchor="middle">Codex + agy reviews</text>
+        <text x="570" y="198" fill="rgb(25, 25, 25)" stroke-width="1" font-size="15" font-weight="400" text-anchor="middle">then cross-review</text>
+        <rect x="490" y="218" width="160" height="32" rx="6" fill="rgb(217, 95, 2)" fill-opacity="0.12" stroke="rgb(217, 95, 2)" stroke-width="1.5"/>
+        <text x="570" y="237" fill="rgb(217, 95, 2)" stroke-width="1" font-size="15" font-weight="700" text-anchor="middle">PI approval</text>
+        <line x1="514" y1="244" x2="626" y2="244" fill="rgb(0, 0, 0)" stroke="rgb(217, 95, 2)" stroke-width="1.2" stroke-dasharray="3, 2"/>
+      
+      </g><g fill="rgb(0, 0, 0)" stroke-width="1">
+        <rect x="676" y="56" width="180" height="208" rx="10" fill="rgb(255, 255, 255)" stroke="rgb(25, 25, 25)" stroke-width="1.5"/>
+        <path d="M686 56 H846 Q856 56 856 66 V90 H676 V66 Q676 56 686 56 Z" fill="rgb(37, 125, 224)" fill-opacity="0.1" stroke-width="1"/>
+        <line x1="676" y1="90" x2="856" y2="90" fill="rgb(0, 0, 0)" stroke="rgb(223, 226, 230)" stroke-width="1"/>
+        <text x="766" y="79" fill="rgb(25, 25, 25)" stroke-width="1" font-size="16" font-weight="700" text-anchor="middle">G4 Verification</text>
+        <text x="766" y="112" fill="rgb(25, 25, 25)" stroke-width="1" font-size="15" font-weight="400" text-anchor="middle">Each number to its CSV</text><text x="766" y="134" fill="rgb(25, 25, 25)" stroke-width="1" font-size="15" font-weight="400" text-anchor="middle">Each claim to its place</text><text x="766" y="156" fill="rgb(25, 25, 25)" stroke-width="1" font-size="15" font-weight="400" text-anchor="middle">in the source paper</text>
+        
+      </g>
+        <g fill="rgb(0, 0, 0)" stroke-width="1">
+        <rect x="872" y="136" width="72" height="48" rx="10" fill="rgb(255, 255, 255)" stroke="rgb(37, 125, 224)" stroke-width="2.5"/>
+        <text x="908" y="166" fill="rgb(25, 25, 25)" stroke-width="1" font-size="16" font-weight="700" text-anchor="middle">Submit</text>
+      </g>
+        <g fill="rgb(0, 0, 0)" stroke-width="1">
+        <line x1="178" y1="264" x2="178" y2="282" fill="rgb(0, 0, 0)" stroke="rgb(37, 125, 224)" stroke-width="1.5" stroke-dasharray="4, 3"/><line x1="374" y1="264" x2="374" y2="282" fill="rgb(0, 0, 0)" stroke="rgb(37, 125, 224)" stroke-width="1.5" stroke-dasharray="4, 3"/><line x1="570" y1="264" x2="570" y2="282" fill="rgb(0, 0, 0)" stroke="rgb(37, 125, 224)" stroke-width="1.5" stroke-dasharray="4, 3"/><line x1="766" y1="264" x2="766" y2="282" fill="rgb(0, 0, 0)" stroke="rgb(37, 125, 224)" stroke-width="1.5" stroke-dasharray="4, 3"/>
+        <rect x="88" y="282" width="768" height="68" rx="10" fill="rgb(37, 125, 224)" fill-opacity="0.08" stroke="rgb(37, 125, 224)" stroke-width="2"/>
+        <text x="472" y="309" fill="rgb(25, 25, 25)" stroke-width="1" font-size="16" font-weight="700" text-anchor="middle">G5 Explanation — applies to every result (not a stage after G4)</text>
+        <text x="472" y="334" fill="rgb(25, 25, 25)" stroke-width="1" font-size="15" font-weight="400" text-anchor="middle">Self-contained HTML report: how to read the figure, certainty, and disagreements</text>
+      </g>
+        <g transform="translate(908, 16)" fill="rgb(0, 0, 0)" stroke-width="1">
+        <text x="-16" y="19" fill="rgb(37, 125, 224)" stroke-width="1" font-size="15" font-weight="700" text-anchor="end">Paper</text>
+        <path d="M-9 0 H4 L10 6 V26 H-9 Z" fill="rgb(255, 255, 255)" stroke="rgb(37, 125, 224)" stroke-width="2"/>
+        <path d="M4 0 V6 H10" fill="none" stroke="rgb(37, 125, 224)" stroke-width="1.4" stroke-linecap="round"/>
+        <line x1="-5" y1="12" x2="6" y2="12" fill="rgb(0, 0, 0)" stroke="rgb(37, 125, 224)" stroke-width="1.4" stroke-linecap="round"/>
+        <line x1="-5" y1="18" x2="6" y2="18" fill="rgb(0, 0, 0)" stroke="rgb(37, 125, 224)" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M-4 30 L0 36 L4 30 Z" fill="rgb(37, 125, 224)" stroke-width="1"/>
+      </g>
+        <text x="480" y="378" fill="rgb(95, 99, 104)" stroke-width="1" font-size="15" font-weight="400" text-anchor="middle">PI = principal investigator. G1 and G3 require two independent reviews and written PI approval.</text>
+      </svg>
