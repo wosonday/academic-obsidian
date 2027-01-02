@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What must a paper pass before submission?</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/visual.css">
+<style>
+  .figures.single { grid-template-columns: 1fr; }
+  svg#figure text {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    font-size: 15px;
+    fill: var(--ink);
+  }
+  svg#figure .node-box {
+    fill: var(--surface);
+    stroke: var(--line);
+    stroke-width: 1.5;
+  }
+  svg#figure .node-box.is-active {
+    stroke: var(--series);
+    stroke-width: 2.5;
+  }
+  svg#figure .node-box.is-done {
+    stroke: var(--ink);
+    stroke-width: 1.5;
+  }
+  svg#figure .endpoint-box {
+    fill: var(--surface);
+    stroke: var(--ink);
+    stroke-width: 1.8;
+  }
+  svg#figure .endpoint-box.is-active {
+    stroke: var(--series);
+    stroke-width: 2.5;
+  }
+  svg#figure .gate-head {
+    fill: var(--series);
+    fill-opacity: 0.1;
+  }
+  svg#figure .gate-sep {
+    stroke: var(--line);
+    stroke-width: 1;
+  }
+  svg#figure .gate-title {
+    font-size: 16px;
+    font-weight: 700;
+    fill: var(--ink);
+  }
+  svg#figure .endpoint-title {
+    font-size: 16px;
+    font-weight: 700;
+    fill: var(--ink);
+  }
+  svg#figure .gate-line {
+    font-size: 15px;
+    fill: var(--ink);
+  }
+  svg#figure .badge-review {
+    fill: var(--series-3);
+    fill-opacity: 0.12;
+    stroke: var(--series-3);
+    stroke-width: 1.5;
+  }
+  svg#figure .badge-review-text {
+    font-size: 15px;
+    font-weight: 600;
+    fill: var(--series-3);
+  }
+  svg#figure .badge-pi {
+    fill: var(--series-2);
+    fill-opacity: 0.12;
+    stroke: var(--series-2);
+    stroke-width: 1.5;
+  }
+  svg#figure .badge-pi-text {
+    font-size: 15px;
+    font-weight: 700;
+    fill: var(--series-2);
+  }
+  svg#figure .pi-rule {
+    stroke: var(--series-2);
+    stroke-width: 1.2;
+    stroke-dasharray: 3 2;
+  }
+  svg#figure .g5-band {
+    fill: var(--series);
+    fill-opacity: 0.08;
+    stroke: var(--series);
+    stroke-width: 2;
+  }
+  svg#figure .g5-band.is-active {
+    fill-opacity: 0.15;
+    stroke-width: 2.5;
+  }
+  svg#figure .g5-title {
+    font-size: 16px;
+    font-weight: 700;
+    fill: var(--ink);
+  }
+  svg#figure .g5-sub {
+    font-size: 15px;
+    fill: var(--ink);
+  }
+  svg#figure .g5-link {
+    stroke: var(--series);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+  }
+  svg#figure .flow-arrow {
+    stroke: var(--ink);
+    stroke-width: 2;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  svg#figure .flow-arrow.is-active {
+    stroke: var(--series);
+    stroke-width: 2.4;
+  }
+  svg#figure .flow-head {
+    fill: var(--ink);
+  }
+  svg#figure .flow-head.is-active {
+    fill: var(--series);
+  }
+  svg#figure .doc-sheet {
+    fill: var(--surface);
+    stroke: var(--series);
+    stroke-width: 2;
+  }
+  svg#figure .doc-line {
+    stroke: var(--series);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+  }
+  svg#figure .doc-label {
+    font-size: 15px;
+    font-weight: 700;
+    fill: var(--series);
+  }
+  svg#figure .note-text {
+    font-size: 15px;
+    fill: var(--muted);
+  }
+  svg#figure .is-dim {
+    opacity: 0.28;
+  }
+</style>
+</head>
+<body>
+<main class="visual" id="lesson">
+  <h1>What must a paper pass before submission?</h1>
+  <p class="lead">A paper moves through four sequential gates (G1–G4) while G5 applies to every result produced along the way.</p>
+
+  <div class="figures single">
+    <figure>
+      <figcaption>Path of a paper through gates G1–G4, with G5 running underneath</figcaption>
+      <svg id="figure" viewBox="0 0 960 400" role="img" aria-label="Horizontal path from Idea through G1 Design, G2 Data, G3 Interpretation, and G4 Verification to Submit, with G5 Explanation spanning underneath G1 to G4."></svg>
+    </figure>
+  </div>
+
+  <div class="step-text"><p id="say" aria-live="polite"></p></div>
+  <div data-stepper-controls></div>
+</main>
+
+<script src="assets/stepper.js"></script>
+<script data-model>
+  const GATES = [
+    {
+      id: "G1",
+      title: "G1 Design",
+      x: 88,
+      lines: ["Before experiments", "9 design sections"],
+      dualReview: true,
+      piApproval: true,
+      say: "G1, before experiments: nine design sections, two independent reviews, cross-review, then PI approval.",
+    },
+    {
+      id: "G2",
+      title: "G2 Data",
+      x: 284,
+      lines: ["7 QA checks by code,", "e.g. units, leakage", "PI reviews exceptions"],
+      dualReview: false,
+      piApproval: false,
+      say: "G2: code runs seven data checks, and the PI reviews every exception.",
+    },
+    {
+      id: "G3",
+      title: "G3 Interpretation",
+      x: 480,
+      lines: ["PI writes own reading", "before opening reviews"],
+      dualReview: true,
+      piApproval: true,
+      say: "G3: the PI writes their own reading first, then opens two independent reviews and concludes.",
+    },
+    {
+      id: "G4",
+      title: "G4 Verification",
+      x: 676,
+      lines: ["Each number to its CSV", "Each claim to its place", "in the source paper"],
+      dualReview: false,
+      piApproval: false,
+      say: "G4, before submission: every number traces to a CSV, every claim to its place in the source paper.",
+    },
+  ];
+
+  function trace() {
+    const steps = GATES.map((gate, index) => ({
+      k: index,
+      stage: gate.id,
+      activeGate: index,
+      passedCount: index + 1,
+      g5Active: false,
+      g5Visible: false,
+      submitActive: false,
+      complete: false,
+      docX: gate.x + 90,
+      say: gate.say,
+    }));
+
+    steps.push({
+      k: 4,
+      stage: "G5",
+      activeGate: -1,
+      passedCount: 4,
+      g5Active: true,
+      g5Visible: true,
+      submitActive: false,
+      complete: false,
+      docX: GATES[3].x + 90,
+      say: "G5 applies to every result: a self-contained HTML report with certainty and disagreements.",
+    });
+
+    steps.push({
+      k: 5,
+      stage: "final",
+      activeGate: -1,
+      passedCount: 4,
+      g5Active: false,
+      g5Visible: true,
+      submitActive: true,
+      complete: true,
+      docX: 908,
+      say: "A paper is ready to submit after G1–G4, with written PI approval at G1 and G3.",
+    });
+
+    return steps;
+  }
+</script>
+<script data-view>
+  (function () {
+    const byId = (id) => document.getElementById(id);
+    const GATE_W = 180;
+    const GATE_Y = 56;
+    const GATE_H = 208;
+    const MID_Y = 160;
+
+    function arrow(x1, x2, y, active, dim) {
+      const cls = dim ? " is-dim" : "";
+      const aCls = active ? " is-active" : "";
+      return `<g class="${cls}">
+        <line x1="${x1}" y1="${y}" x2="${x2 - 7}" y2="${y}" class="flow-arrow${aCls}"/>
+        <path d="M${x2 - 9} ${y - 5} L${x2} ${y} L${x2 - 9} ${y + 5} Z" class="flow-head${aCls}"/>
+      </g>`;
+    }
+
+    function endpoint(x, w, label, active, dim) {
+      const cls = dim ? " is-dim" : "";
+      const boxCls = active ? "endpoint-box is-active" : "endpoint-box";
+      return `<g class="${cls}">
+        <rect x="${x}" y="${MID_Y - 24}" width="${w}" height="48" rx="10" class="${boxCls}"/>
+        <text x="${x + w / 2}" y="${MID_Y + 6}" text-anchor="middle" class="endpoint-title">${label}</text>
+      </g>`;
+    }
+
+    function gateCard(gate, index, state) {
+      const isCurrent = state.activeGate === index;
+      const isShown = state.complete || state.g5Active || index < state.passedCount;
+      const dim = !isShown;
+      const boxCls = isCurrent
+        ? "node-box is-active"
+        : (state.complete || index < state.passedCount ? "node-box is-done" : "node-box");
+      const cx = gate.x + GATE_W / 2;
+
+      const lines = gate.lines.map((line, i) =>
+        `<text x="${cx}" y="${GATE_Y + 56 + i * 22}" text-anchor="middle" class="gate-line">${line}</text>`
+      ).join("");
+
+      const badges = gate.dualReview && gate.piApproval ? `
+        <rect x="${gate.x + 10}" y="${GATE_Y + 90}" width="${GATE_W - 20}" height="28" rx="6" class="badge-review"/>
+        <text x="${cx}" y="${GATE_Y + 109}" text-anchor="middle" class="badge-review-text">Codex + agy reviews</text>
+        <text x="${cx}" y="${GATE_Y + 142}" text-anchor="middle" class="gate-line">then cross-review</text>
+        <rect x="${gate.x + 10}" y="${GATE_Y + 162}" width="${GATE_W - 20}" height="32" rx="6" class="badge-pi"/>
+        <text x="${cx}" y="${GATE_Y + 181}" text-anchor="middle" class="badge-pi-text">PI approval</text>
+        <line x1="${gate.x + 34}" y1="${GATE_Y + 188}" x2="${gate.x + GATE_W - 34}" y2="${GATE_Y + 188}" class="pi-rule"/>
+      ` : "";
+
+      return `<g class="${dim ? "is-dim" : ""}">
+        <rect x="${gate.x}" y="${GATE_Y}" width="${GATE_W}" height="${GATE_H}" rx="10" class="${boxCls}"/>
+        <path d="M${gate.x + 10} ${GATE_Y} H${gate.x + GATE_W - 10} Q${gate.x + GATE_W} ${GATE_Y} ${gate.x + GATE_W} ${GATE_Y + 10} V${GATE_Y + 34} H${gate.x} V${GATE_Y + 10} Q${gate.x} ${GATE_Y} ${gate.x + 10} ${GATE_Y} Z" class="gate-head"/>
+        <line x1="${gate.x}" y1="${GATE_Y + 34}" x2="${gate.x + GATE_W}" y2="${GATE_Y + 34}" class="gate-sep"/>
+        <text x="${cx}" y="${GATE_Y + 23}" text-anchor="middle" class="gate-title">${gate.title}</text>
+        ${lines}
+        ${badges}
+      </g>`;
+    }
+
+    function g5Band(state) {
+      const dim = !state.g5Visible && !state.complete;
+      const bandCls = state.g5Active ? "g5-band is-active" : "g5-band";
+      const x = GATES[0].x;
+      const w = GATES[3].x + GATE_W - x;
+      const y = 282;
+      const h = 68;
+      const links = GATES.map((gate) => {
+        const cx = gate.x + GATE_W / 2;
+        return `<line x1="${cx}" y1="${GATE_Y + GATE_H}" x2="${cx}" y2="${y}" class="g5-link"/>`;
+      }).join("");
+
+      return `<g class="${dim ? "is-dim" : ""}">
+        ${links}
+        <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" class="${bandCls}"/>
+        <text x="${x + w / 2}" y="${y + 27}" text-anchor="middle" class="g5-title">G5 Explanation — applies to every result (not a stage after G4)</text>
+        <text x="${x + w / 2}" y="${y + 52}" text-anchor="middle" class="g5-sub">Self-contained HTML report: how to read the figure, certainty, and disagreements</text>
+      </g>`;
+    }
+
+    function documentMarker(x) {
+      return `<g transform="translate(${x}, 16)">
+        <text x="-16" y="19" text-anchor="end" class="doc-label">Paper</text>
+        <path d="M-9 0 H4 L10 6 V26 H-9 Z" class="doc-sheet"/>
+        <path d="M4 0 V6 H10" fill="none" class="doc-line"/>
+        <line x1="-5" y1="12" x2="6" y2="12" class="doc-line"/>
+        <line x1="-5" y1="18" x2="6" y2="18" class="doc-line"/>
+        <path d="M-4 30 L0 36 L4 30 Z" class="flow-head is-active"/>
+      </g>`;
+    }
+
+    function interpolateDocX(steps, position) {
+      const low = Math.floor(position);
+      const high = Math.min(steps.length - 1, Math.ceil(position));
+      const frac = position - low;
+      return steps[low].docX + (steps[high].docX - steps[low].docX) * frac;
+    }
+
+    function draw({ steps, position }) {
+      const state = steps[Math.round(position)];
+      const docX = interpolateDocX(steps, position);
+
+      const arrows = [
+        arrow(72, 88, MID_Y, state.activeGate === 0 || state.complete, false),
+        arrow(268, 284, MID_Y, state.activeGate === 1 || state.complete, !state.complete && !state.g5Active && state.passedCount < 2),
+        arrow(464, 480, MID_Y, state.activeGate === 2 || state.complete, !state.complete && !state.g5Active && state.passedCount < 3),
+        arrow(660, 676, MID_Y, state.activeGate === 3 || state.complete, !state.complete && !state.g5Active && state.passedCount < 4),
+        arrow(856, 872, MID_Y, state.submitActive, !state.complete),
+      ].join("");
+
+      byId("figure").innerHTML = `
+        ${endpoint(16, 56, "Idea", false, false)}
+        ${arrows}
+        ${GATES.map((gate, i) => gateCard(gate, i, state)).join("")}
+        ${endpoint(872, 72, "Submit", state.submitActive, !state.complete)}
+        ${g5Band(state)}
+        ${documentMarker(docX)}
+        <text x="480" y="378" text-anchor="middle" class="note-text">PI = principal investigator. G1 and G3 require two independent reviews and written PI approval.</text>
+      `;
+      byId("say").textContent = state.say;
+    }
+
+    Stepper.mount({
+      root: byId("lesson"),
+      trace,
+      draw,
+      secondsPerStep: 2.5,
+    });
+
+    if (new URLSearchParams(window.location.search).has("final")) {
+      window.seek(window.stepperDuration);
+    }
+  }());
+</script>
+</body>
+</html>

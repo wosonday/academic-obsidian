@@ -5,9 +5,13 @@ An Obsidian vault and the `paper` CLI for writing research papers with Zotero an
 The guides are in Vietnamese. Start with [HUONG-DAN.md](HUONG-DAN.md).
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/images/paper-gates-dark.svg">
-  <img src=".github/images/paper-gates-light.svg" width="100%" alt="A paper moves from idea through gates G1 design, G2 data, G3 interpretation and G4 verification to submission. G1 and G3 need written approval from the principal investigator. G5, an HTML explanation, applies to every result.">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset=".github/images/paper-gates-dark.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset=".github/images/paper-gates-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/images/paper-gates-dark.gif">
+  <img src=".github/images/paper-gates-light.gif" width="100%" alt="A paper moves from idea through gates G1 design, G2 data, G3 interpretation and G4 verification to submission. G1 and G3 need written approval from the principal investigator. G5, an HTML explanation, applies to every result.">
 </picture>
+
+Interactive version: clone the repository and open [`.github/visuals/paper-gates/page.html`](.github/visuals/paper-gates/page.html) in a browser.
 
 ## What is in this repository
 
